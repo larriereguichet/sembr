@@ -7,7 +7,8 @@
   "main": "src/index.mjs",
   "exports": "./src/index.mjs",
   "bin": {
-    "sembr-format": "src/cli.mjs"
+    "sembr-format": "src/cli.mjs",
+    "sembr-report": "src/report-cli.mjs"
   },
   "files": ["src", "!src/**/*.test.ts", "!src/fixtures", "README.md", "LICENSE"],
   "keywords": [
@@ -47,5 +48,13 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "markdownlint": ">=0.40.0"
+  },
+  "peerDependenciesMeta": {
+    "markdownlint": {
+      "optional": true
+    }
   }
 }

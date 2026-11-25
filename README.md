@@ -30,7 +30,7 @@ In `.markdownlint-cli2.jsonc`:
   "config": {
     // One sentence per line is a target more often than a starting point: on an
     // existing repository it reports every wrapped paragraph at once. Turn it on
-    // when the reflow is done, or run it on its own.
+    // when the reflow is done; `sembr-report` gives the figure meanwhile.
     "SEMBR003": false
   }
 }
@@ -171,6 +171,34 @@ a break that left `**` preceded by a space (which stops being emphasis),
 a bare `>` line silently merging two paragraphs, and a sentence split inside
 `` `overdueMinors !== 0` `` — the splitter does not know Markdown,
 so the atoms are masked before it runs.
+
+## Measuring the gap
+
+Turning a rule off hides the one number that decides when to turn it back on.
+`markdownlint-cli2` merges the directory's own configuration into whatever `--config` passes,
+so the `false` wins and the CLI can only ever report nothing.
+
+```sh
+npx sembr-report doc/*.md
+```
+
+It reads the rules through the `markdownlint` library, which takes nothing from the
+filesystem, and prints what each one would say:
+
+```text
+   51  docs/adr/0010-the-declaration-backlog-needs-no-migration.md  (SEMBR002 4, SEMBR003 47)
+   49  STYLE-GUIDE.fr.md  (SEMBR002 39, SEMBR003 10)
+
+580 in 34 of 42 file(s) — SEMBR002 151, SEMBR003 429
+```
+
+Every rule the package ships, including the ones a configuration disables — a comment in the
+document as much as a file on disk, since `markdownlint-configure-file` and
+`markdownlint-disable` would otherwise silence it from the inside.
+The rows come back in the order you asked for them, so two reports can be read side by side.
+It is a report and not a gate, so it exits 0 whatever it finds — gating is what markdownlint
+already does; it exits 1 only on no argument, a path it cannot read, or a missing
+`markdownlint`, which is an optional peer dependency here.
 
 ## Against the specification
 
