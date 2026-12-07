@@ -50,10 +50,14 @@
     "access": "public"
   },
   "peerDependencies": {
-    "markdownlint": ">=0.40.0"
+    "markdownlint": ">=0.40.0",
+    "markdownlint-cli2": ">=0.22.0"
   },
   "peerDependenciesMeta": {
     "markdownlint": {
+      "optional": true
+    },
+    "markdownlint-cli2": {
       "optional": true
     }
   }

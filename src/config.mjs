@@ -1,0 +1,275 @@
+/**
+ * The repository's markdownlint configuration, as this tool reads it.
+ *
+ * `configuredRules` is the subject: it finds the file markdownlint would use and hands
+ * back its rule configuration. `ceilingOf` and `styleOf` are two readings on top, and
+ * `configuredGeometry` composes what `sembr-format` needs — the module was named and
+ * documented for the column alone, which was one of those readings.
+ *
+ * **Why read it at all.** `sembr-format` wraps to a column and markdownlint's MD013 fails
+ * on one; it packs sentences or not and `SEMBR003` names which. Those are the same facts,
+ * so they are stated once, where markdownlint already reads them, and a repository is
+ * spared writing them twice on a format command line.
+ *
+ * **Only an explicit value counts.** A configuration silent about MD013, or saying `true`,
+ * or `false`, has stated nothing about the column, and the formatter's own default stands.
+ * Reading markdownlint's built-in 80 out of that silence would reflow a whole tree to 80
+ * columns because it never mentioned the rule — the unsafe direction.
+ */
+import * as fs from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { BREAK_STYLE_NAMES } from './styles.mjs'
+
+/**
+ * The candidates, by family, each family in markdownlint-cli2's own order — its two
+ * tables copied rather than chosen here, so this reads the file markdownlint would read.
+ *
+ * **The plain family comes first, and that order is not the obvious one.** cli2 lists
+ * `.markdownlint-cli2.*` first when *finding* a configuration, then settles the rules
+ * with `markdownlintConfig || markdownlintOptions?.config` — the plain file's rules
+ * winning over the cli2 file's `config` block.
+ *
+ * **And `||` is not a merge, which is why the family is the unit.** The first plain file
+ * that loads ends the search for its directory, even when it says nothing about MD013:
+ * once it exists, cli2 ignores the cli2 file's `config` wholly. Measured on a directory
+ * holding `.markdownlint.json` = `{"MD041": false}` and a cli2 file stating 200,
+ * markdownlint-cli2 reports its built-in 80 — so falling through to the cli2 file read a
+ * column markdownlint does not use, and the formatter would write lines MD013 rejects.
+ * The same reason stops the scan at the first file *within* a family, cli2 taking the
+ * first match there too.
+ *
+ * The two families differ in shape, and that is the other trap: a `markdownlint-cli2`
+ * file holds the rule configuration under `config`, where a plain `markdownlint` file
+ * *is* the rule configuration.
+ */
+const CONFIGS = [
+  [
+    '.markdownlint.jsonc',
+    '.markdownlint.json',
+    '.markdownlint.yaml',
+    '.markdownlint.yml',
+    '.markdownlint.cjs',
+    '.markdownlint.mjs',
+  ],
+  [
+    '.markdownlint-cli2.jsonc',
+    '.markdownlint-cli2.yaml',
+    '.markdownlint-cli2.cjs',
+    '.markdownlint-cli2.mjs',
+  ],
+]
+
+/** A column is a positive whole number of characters; anything else states none. */
+export const columnOf = (value) => (Number.isSafeInteger(value) && value > 0 ? value : undefined)
+
+/**
+ * How a configuration may name the line-length rule: markdownlint matches a rule by its
+ * identifier or any of its aliases, ignoring case, so `md013` and `line-length` are the
+ * same key as `MD013`. Reading only the last of the three answered `undefined` to a
+ * repository that had stated its column — and silently, since nothing is printed on a
+ * miss.
+ */
+const MD013 = /^(?:md013|line-length)$/i
+
+/**
+ * How a configuration may name the break-style rule, built from the rule's own `names`
+ * rather than spelled again. MD013's spellings above are legitimately copied — they are
+ * markdownlint's — but ours have an author, and a second declaration here would drift the
+ * next time an alias is added. This branch added one.
+ */
+const SEMBR003 = new RegExp(`^(?:${BREAK_STYLE_NAMES.join('|')})$`, 'i')
+
+/**
+ * What a configuration states for one rule, by any of its spellings — **the last one
+ * wins, because that is what markdownlint does.** Measured: `{MD013: {line_length: 90},
+ * 'line-length': {line_length: 500}}` is enforced at 500, and the reverse at 90. A
+ * docblock here called it unspecified and took the first, which in one of the two orders
+ * had the formatter write to 500 where MD013 enforced 90.
+ *
+ * **A later spelling replaces an earlier one even when it states nothing**, which is the
+ * whole of "the last one wins" and was the missing half. A `?? stated` kept the earlier
+ * value alive, so `{MD013: {line_length: 90}, md013: true}` read 90 where markdownlint
+ * enforces its built-in 80, and `{'line-length': {line_length: 90}, MD013: false}` read 90
+ * where markdownlint has the rule off entirely — the same two failures again, reached from
+ * the other side. Nothing stated means the default applies, never a value from a key
+ * markdownlint has already overwritten.
+ *
+ * One function because the rule is markdownlint's, not ours, and a change to it must have
+ * one site: the column and the doctrine only differ in which key they read.
+ */
+function lastStated(config, names, read) {
+  let stated
+  for (const [key, entry] of Object.entries(config ?? {})) {
+    if (names.test(key)) stated = read(entry)
+  }
+  return stated
+}
+
+/** The explicit MD013 column of a rule configuration, or undefined if it states none. */
+export const ceilingOf = (config) => lastStated(config, MD013, (e) => columnOf(e?.line_length))
+
+/**
+ * The break doctrine a rule configuration states, read so that it is stated **once**,
+ * beside the rule it configures: `SEMBR003` is where a markdownlint user already writes
+ * it, and `sembr-format` obeying the same key is what spares them writing it twice. The
+ * formatter reads `MD013.line_length` from that same configuration for the same reason.
+ */
+export const styleOf = (config) =>
+  lastStated(config, SEMBR003, (e) => (typeof e?.style === 'string' ? e.style : undefined))
+
+/**
+ * `markdownlint`'s own `readConfig`, with markdownlint-cli2's parsers — which is what
+ * reads the JSONC and YAML forms. Both imported lazily and once, and both optional:
+ * `report-cli.mjs` documents the same pnpm strictness for `markdownlint`, and a consumer
+ * who installed this package without them must still be able to format.
+ *
+ * **Resolved separately, because one missing must not cost the other.** Under a single
+ * `Promise.all` a tree without the parsers lost `readConfig` with them and fell back to
+ * `JSON.parse` — so `.jsonc`, with its comments, and every YAML form became unreadable,
+ * and the ceiling silently became the default. `readConfig` alone still reads `.json` and
+ * still resolves a top-level `extends`; without it, `JSON.parse` reads `.json` and
+ * nothing else, which `--ceiling` covers.
+ */
+let reader
+async function configReader() {
+  if (reader) return reader
+  const absent = () => undefined
+  const parsers = await import('markdownlint-cli2/parsers').then((m) => m.default, absent)
+  const md = await import('markdownlint/promise').then((m) => m, absent)
+  reader = md
+    ? {
+        text: (path) => md.readConfig(path, parsers),
+        extend: (config, from) => md.extendConfig(config, from, parsers, fs),
+      }
+    : {
+        text: (path) => JSON.parse(readFileSync(path, 'utf8')),
+        extend: (config) => config,
+      }
+  return reader
+}
+
+/**
+ * `pathToFileURL`: a Windows path, and a relative one, are not valid import specifiers.
+ * A `.cjs` module's `module.exports` arrives as the namespace's `default`, as does an ESM
+ * `export default`.
+ */
+async function loadModule(path) {
+  const module = await import(pathToFileURL(path).href)
+  return module.default ?? module
+}
+
+/**
+ * Where the search stops: the repository root, taken as the first ancestor holding a
+ * `.git`, and `startDir` itself when there is none.
+ *
+ * markdownlint-cli2 bounds its own ascent at the directory it was invoked in. An
+ * unbounded one would let a `.markdownlint.json` sitting in a home directory decide the
+ * column a checkout is reflowed to — a reimplementation that diverges on its stopping
+ * rule is the kind that gets debugged once per user.
+ */
+function searchRoot(startDir) {
+  for (let dir = startDir; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return dir
+    if (dirname(dir) === dir) return startDir
+  }
+}
+
+/**
+ * The first configuration file of `names` that `dir` holds and that loads, with the rule
+ * configuration inside it — `{}` where the file loads but states no rules.
+ *
+ * A candidate that is absent, unreadable or unparsable is skipped rather than fatal:
+ * `markdownlint` itself is what reports a broken configuration, and a second, worse error
+ * message here would help nobody. Absence is one of those, every reader throwing on a
+ * missing path, so no `existsSync` is owed per candidate.
+ */
+async function loadFamily(dir, names) {
+  for (const name of names) {
+    const path = join(dir, name)
+    // **Absence is asked, not inferred from an error.** One bare catch conflated the two:
+    // a `.markdownlint.json` with a dangling `extends` was skipped like a file that was
+    // not there, the scan fell through to the cli2 family, and the formatter took *its*
+    // column — 200 — where markdownlint-cli2 refuses to run at all. Reading a column out
+    // of a file markdownlint would never reach is the failure the family-as-unit rule
+    // exists to prevent.
+    //
+    // And the error cannot be sniffed: `readConfig` reports `ENOENT` and a bare `import()`
+    // `ERR_MODULE_NOT_FOUND`, but under a bundler's loader the same missing module arrives
+    // as "Failed to load url", with no code at all. So this `existsSync` is load-bearing
+    // and not the redundant guard it looks like — it was removed once, on the reasoning
+    // that every reader throws on a missing path, which was true only while absent and
+    // broken meant the same thing here.
+    if (!existsSync(path)) continue
+    // The reader is built here and not before the walk, because building it is the
+    // expensive part: `markdownlint/promise` costs 74.8 ms to import and
+    // `markdownlint-cli2/parsers` 12.8 ms, and awaiting them up front was 59 ms of a
+    // 192 ms single-file run — paid by every tree that has no configuration at all.
+    const read = await configReader()
+    try {
+      const loaded = /\.[cm]js$/.test(name) ? await loadModule(path) : await read.text(path)
+      const config = name.includes('-cli2') ? (loaded?.config ?? {}) : loaded
+      // `extendConfig` is markdownlint's own chain folding, and it resolves an `extends`
+      // naming an installed package — `@company/markdownlint-config`, the common shape —
+      // where the hand-rolled `resolve(dirname(from), base)` it replaces could only do a
+      // path, and answered `undefined` for the rest. A cyclic chain hangs, which is what
+      // markdownlint itself does on one (measured): the behaviour is now uniform with the
+      // authority rather than a second failure mode of our own.
+      return { path, config: await read.extend(config, path) }
+    } catch (error) {
+      // Present and unusable: the family is settled, and settled badly.
+      return { path, error }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Walk up from `startDir` to the repository root for the configuration markdownlint would
+ * use, so the command works from a subdirectory.
+ *
+ * A family that loads settles the question for its directory, whether or not it states a
+ * column — see `CONFIGS` on why `||` makes the family the unit rather than the file. A
+ * directory with no configuration at all hands the question to its parent.
+ */
+export async function configuredRules(startDir) {
+  const start = resolve(startDir)
+  const stop = searchRoot(start)
+  for (let dir = start; ; dir = dirname(dir)) {
+    for (const names of CONFIGS) {
+      const found = await loadFamily(dir, names)
+      if (!found) continue
+      if (found.error) {
+        // `markdownlint` is what reports a broken configuration properly; this says only
+        // that it is not reading anything out of it, which is the part a silent fallback
+        // to the defaults would hide.
+        console.error(`sembr-format: ignoring ${found.path}: ${found.error.message}`)
+        return undefined
+      }
+      return { config: found.config, from: found.path }
+    }
+    if (dir === stop || dirname(dir) === dir) return undefined
+  }
+}
+
+/**
+ * Everything this tool reads out of the repository's markdownlint configuration: the
+ * column, the break doctrine, and the file that stated them. `undefined` when no
+ * configuration up the tree settled the question.
+ *
+ * **One walk and one function because this is the seam that ships.** It was two —
+ * `configuredCeiling` for the column, with `cli.mjs` composing `configuredRules` plus
+ * `ceilingOf` plus `styleOf` by hand — and so the twenty cases pinning JSONC and YAML
+ * reading, family precedence, `extends` and the repository-root bound all exercised a
+ * function no bin called, while `styleOf` had no unit test at all. The tested seam and the
+ * shipped seam had come apart.
+ *
+ * Each field is independent: a configuration may state a doctrine and no column, or the
+ * reverse.
+ */
+export async function configuredGeometry(startDir) {
+  const settled = await configuredRules(startDir)
+  if (!settled) return undefined
+  return { ceiling: ceilingOf(settled.config), style: styleOf(settled.config), from: settled.from }
+}
