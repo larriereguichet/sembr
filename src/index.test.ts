@@ -160,37 +160,58 @@ describe('SEMBR004 — split code span', () => {
 describe('corpus', () => {
   // Prose written before the rules existed, by someone not thinking about them:
   // invented examples agree with the rule that produced them, real text does not.
-  const corpus = readFileSync(new URL('./fixtures/corpus.md', import.meta.url), 'utf8')
+  //
+  // One language per file, which is what makes an *absence* assertable: a single
+  // mixed document can say where a rule fires, never where it must not.
+  const english = readFileSync(new URL('./fixtures/corpus.md', import.meta.url), 'utf8')
+  const french = readFileSync(new URL('./fixtures/corpus.fr.md', import.meta.url), 'utf8')
+  const both = [english, french]
 
   it('reports the French spacing, and only where it is missing', async () => {
-    const errors = await check('SEMBR002', corpus)
-    // Two colons and two list semicolons — and nothing from the table, the code
-    // block, the link or the image, which all carry the same punctuation.
-    expect(errors.map((error) => error.lineNumber)).toEqual([21, 24, 26, 27])
+    const errors = await check('SEMBR002', french)
+    // The colon mid-sentence, the list's lead-in, and the two list semicolons —
+    // and nothing from the table, the code block, the link or the image, which
+    // all carry the same punctuation.
+    expect(errors.map((error) => error.lineNumber)).toEqual([20, 23, 25, 26])
+  })
+
+  it('has nothing to say about an English document', async () => {
+    // **The rule's premise, asserted rather than claimed.** An ordinary space
+    // before `;` or `:` is a mistake in French and does not occur in English at
+    // all, which is why one rule serves both languages. The English half is a
+    // file of its own so that this can be a test.
+    expect(await check('SEMBR002', english)).toHaveLength(0)
   })
 
   it('sees every sentence that ends mid-line, and no heading', async () => {
-    const errors = await check('SEMBR003', corpus)
-    // Four prose lines. Not the semicolon on line 15, which ends a clause and
-    // not a sentence; not the headings; not the table row that reads like one.
-    expect(errors.map((error) => error.lineNumber)).toEqual([4, 10, 11, 14, 21])
+    const lines = async (corpus: string) =>
+      (await check('SEMBR003', corpus)).map((error) => error.lineNumber)
+    // Not the clause semicolons — `it's cheap; retrofitted`, `another way**; it
+    // fails` — which end a clause and not a sentence; not the headings; not the
+    // table row that reads like one.
+    expect(await lines(english)).toEqual([20, 21, 24])
+    expect(await lines(french)).toEqual([20])
   })
 
   it('finds nothing to say about breaks that were made correctly', async () => {
-    expect(await check('SEMBR001', corpus)).toHaveLength(0)
-    expect(await check('SEMBR004', corpus)).toHaveLength(0)
+    for (const corpus of both) {
+      expect(await check('SEMBR001', corpus)).toHaveLength(0)
+      expect(await check('SEMBR004', corpus)).toHaveLength(0)
+    }
   })
 
   it("leaves the rendered output untouched — the specification's only MUST NOT", async () => {
     // SemBr 1.0, rule 2: "A semantic line break MUST NOT alter the final
     // rendered output of the document." Both fixable rules are checked against
     // the renderer rather than against a reading of the code.
-    const fixed = applyFixes(corpus, [
-      ...(await check('SEMBR002', corpus)),
-      ...(await check('SEMBR003', corpus)),
-    ])
-    expect(fixed).not.toBe(corpus)
-    expect(render(fixed)).toBe(render(corpus))
+    for (const corpus of both) {
+      const fixed = applyFixes(corpus, [
+        ...(await check('SEMBR002', corpus)),
+        ...(await check('SEMBR003', corpus)),
+      ])
+      expect(fixed).not.toBe(corpus)
+      expect(render(fixed)).toBe(render(corpus))
+    }
   })
 })
 
