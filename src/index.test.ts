@@ -214,3 +214,175 @@ describe('SEMBR003 — the per-line/whole-block seam', () => {
     expect(await check('SEMBR003', doc)).toHaveLength(0)
   })
 })
+
+/**
+ * One rule with a `style`, which is markdownlint's own answer to two legitimate
+ * conventions on one subject — `MD003 heading-style`, `MD004 ul-style`,
+ * `MD048 code-fence-style`, each reading `params.config.style`. Measured on the 49
+ * built-in rules: no variant form, no competing pair, and nine numbers retired because a
+ * superseded rule is deleted rather than kept beside its successor.
+ */
+describe('SEMBR003 — the break style', () => {
+  it('answers to all three of its names as a configuration key', async () => {
+    const doc = '# T\n\nUne phrase. Une autre.\n'
+    for (const key of ['SEMBR003', 'sembr-break-style', 'sembr-one-sentence-per-line']) {
+      const results = await lint({
+        strings: { doc },
+        customRules: rules,
+        config: { default: false, [key]: true },
+      })
+      expect(results.doc, key).toHaveLength(1)
+    }
+  })
+
+  /**
+   * **The seam that was a coincidence.** A setext heading is prose to a negative
+   * "everything but code and tables" filter and a heading to micromark, so subtracting
+   * `atxHeading` by hand reported a line `sembr-format` will never reflow: the rule asked
+   * for a break the formatter could not make, and `--fix` was the only way out. Asking
+   * micromark for `paragraph` gives exactly the set the formatter touches.
+   */
+  it('leaves a setext heading alone, as the formatter does', async () => {
+    const doc = 'Une phrase. Une autre.\n====\n\nUn para. Et une suite.\n'
+    const errors = await check('SEMBR003', doc)
+    expect(errors.map((e) => e.lineNumber)).toEqual([4])
+  })
+
+  /** The spec's item 4 is the default, so a configuration that says nothing is conformant. */
+  it('enforces one sentence per line when no style is given', async () => {
+    expect(await check('SEMBR003', '# T\n\nUne phrase. Une autre.\n')).toHaveLength(1)
+    expect(
+      await check('SEMBR003', '# T\n\nUne phrase. Une autre.\n', {
+        style: 'one-sentence-per-line',
+      }),
+    ).toHaveLength(1)
+  })
+
+  /**
+   * A typo in the style decides how a whole tree gets written, so it is reported rather
+   * than silently read as the default — the safe direction for a value nothing else
+   * validates.
+   */
+  it('reports an unknown style instead of falling back to the default', async () => {
+    const errors = await check('SEMBR003', '# T\n\nUne phrase seule.\n', { style: 'sentences' })
+    expect(errors).toHaveLength(1)
+    expect(errors[0].errorDetail).toContain('Unknown style "sentences"')
+  })
+
+  /**
+   * Under the second doctrine this rule **stands aside**, and that is the design rather
+   * than a gap: judging whether a break had something better to take needs the column,
+   * and a rule sees only its own config entry — measured, it cannot read
+   * `MD013.line_length`. `sembr-format` can, so there the formatter is the enforcement.
+   *
+   * The cost is that nothing lints the breaks then, so a hand-edited document drifts
+   * until someone reruns the formatter.
+   */
+  it('accepts two sentences on a line under semantic-breaks-only', async () => {
+    const doc = '# T\n\nUne phrase. Une autre.\n'
+    expect(await check('SEMBR003', doc)).toHaveLength(1)
+    expect(await check('SEMBR003', doc, { style: 'semantic-breaks-only' })).toHaveLength(0)
+  })
+
+  /** Asking for the gate as well is asking for a check that is not written. */
+  it('refuses a line_length under that style rather than implying it gates', async () => {
+    const errors = await check('SEMBR003', '# T\n\nUne phrase. Une autre.\n', {
+      style: 'semantic-breaks-only',
+      line_length: 120,
+    })
+    expect(errors).toHaveLength(1)
+    expect(errors[0].errorDetail).toContain('does not gate yet')
+  })
+})
+
+/**
+ * The half `SEMBR003` cannot see. It reads where a sentence *starts*, so a line ending
+ * mid-clause is invisible to it — and over this package's own corpus the two are
+ * different quantities: 432 mid-line sentence starts against 843 function-word endings,
+ * falling to 0 and 48 after a reflow, measured at a width of 120.
+ */
+describe('SEMBR005 — the function-word tell', () => {
+  it('flags a line ending on an article, a preposition or a conjunction', async () => {
+    for (const word of ['the', 'and', 'of', 'le', 'et', 'pour']) {
+      const doc = `# T\n\nUne ligne qui finit sur ${word}\nla suite de la phrase.\n`
+      expect(await check('SEMBR005', doc), word).toHaveLength(1)
+    }
+  })
+
+  /** Punctuation makes it a boundary, which is the exemption `STYLE-GUIDE.md` names. */
+  it('exempts a function word that punctuation closes', async () => {
+    expect(await check('SEMBR005', '# T\n\nUne ligne qui finit sur le,\nla suite ici.\n')).toEqual(
+      [],
+    )
+  })
+
+  /** A paragraph's last line ends because the paragraph does, not because a column chose. */
+  it('exempts the last line of a paragraph', async () => {
+    expect(await check('SEMBR005', '# T\n\nUne ligne qui finit sur the\n')).toEqual([])
+  })
+
+  /**
+   * A hard line break is the author's break, not the column's — and `format` keeps it, so
+   * the report could never be cleared by a reflow. Permanent, and inflating the one number
+   * the rule exists to produce.
+   */
+  it('exempts a line a hard break ends', async () => {
+    expect(
+      await check('SEMBR005', '# T\n\nUne ligne qui finit sur the  \nla suite ici.\n'),
+    ).toEqual([])
+    expect(
+      await check('SEMBR005', '# T\n\nUne ligne qui finit sur the\\\nla suite ici.\n'),
+    ).toEqual([])
+  })
+
+  /**
+   * Emphasis is prose — `MASKED_SPANS` carries neither `emphasis` nor `strong`, a sentence
+   * being able to end inside one — so the word was always there and the tell was missed for
+   * want of stripping the markers off it. Three lines over a 42-document corpus, against
+   * 843: small, and a measure that misses silently is not.
+   */
+  it('sees a function word emphasis surrounds', async () => {
+    expect(
+      await check('SEMBR005', '# T\n\nThe external block first in the DOM *and*\nthen the rest.\n'),
+    ).toHaveLength(1)
+  })
+
+  /**
+   * A code span is a technical token, not the English word it spells — so the markers that
+   * come off are emphasis's, and a backtick stays on.
+   */
+  it('leaves a code span alone', async () => {
+    expect(await check('SEMBR005', '# T\n\nThe flag to pass is `the`\nthen the rest.\n')).toEqual(
+      [],
+    )
+  })
+
+  it('reads nothing outside a paragraph', async () => {
+    const doc =
+      '# Un titre qui finit sur the\n\n```\nune ligne de code and\n```\n\n| a | the |\n| - | - |\n'
+    expect(await check('SEMBR005', doc)).toEqual([])
+  })
+
+  it('takes extra words for a third language', async () => {
+    const doc = '# T\n\nEine Zeile endet auf der\ndie Fortsetzung hier.\n'
+    expect(await check('SEMBR005', doc)).toEqual([])
+    expect(await check('SEMBR005', doc, { function_words: ['der'] })).toHaveLength(1)
+  })
+
+  /**
+   * It cannot be a gate, and this is why: `wrap`'s last resort emits one on purpose, when
+   * a sentence holds no internal punctuation and the ceiling is in the way. So it carries
+   * `sembr-measure` and not `sembr`, the switch the enforcing rules share — and giving it
+   * that switch turned three lockstep tests red at once.
+   */
+  it('is off under the switch the enforcing rules share', async () => {
+    const doc = '# T\n\nUne ligne qui finit sur the\nla suite de la phrase.\n'
+    const enforcing = await lint({
+      strings: { doc },
+      customRules: rules,
+      config: { default: false, sembr: true, SEMBR002: false },
+    })
+    expect(enforcing.doc.filter((e) => e.ruleNames[0] === 'SEMBR005')).toEqual([])
+    expect(await check('SEMBR005', doc)).toHaveLength(1)
+  })
+})

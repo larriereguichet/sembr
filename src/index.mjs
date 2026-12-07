@@ -11,7 +11,15 @@
  * build step would make linting depend on compiling.
  */
 import { filterByTypes } from 'markdownlint-rule-helpers/micromark'
-import { LEADING_MARKUP, ORPHAN_PUNCTUATION, midLineEnds } from './sentences.mjs'
+import {
+  BOUNDARY,
+  DEFAULT_FUNCTION_WORDS,
+  HARD_BREAK,
+  LEADING_MARKUP,
+  ORPHAN_PUNCTUATION,
+  midLineEnds,
+} from './sentences.mjs'
+import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.mjs'
 
 /**
  * Blocks whose lines are not prose at all. Their content is skipped whole,
@@ -138,26 +146,91 @@ function continuationPrefix(source) {
   return quote + ' '.repeat(bullet.length)
 }
 
-const oneSentencePerLine = {
-  names: ['SEMBR003', 'sembr-one-sentence-per-line'],
-  description: 'A sentence ends mid-line: start the next one on its own line',
+/**
+ * The doctrines this rule can enforce, and why it is one rule with a `style` rather than
+ * two rules.
+ *
+ * markdownlint's own answer to two legitimate conventions on one subject is a `style`
+ * parameter — `MD003 heading-style`, `MD004 ul-style`, `MD048 code-fence-style`, each
+ * reading `params.config.style`. In 49 built-in rules there is no variant form and no
+ * pair of competing rules: a superseded rule is deleted and its number retired, nine of
+ * them so far. Two rules here would also break both of this package's "turn it all on"
+ * switches, the `sembr` tag and `report.mjs`'s `EVERY_RULE`, since every document would
+ * fail one doctrine or the other.
+ *
+ * - `one-sentence-per-line` is the spec, item 4's MUST, and the default.
+ * - `semantic-breaks-only` is the weaker reading: the column decides *whether* to break,
+ *   the meaning decides *where*. Two whole sentences may share a line if they fit. It is
+ *   a deliberate deviation from item 4, which `README.md` records as one.
+ */
+const breakStyle = {
+  names: BREAK_STYLE_NAMES,
+  description: 'Semantic line break style',
   tags: ['sembr'],
   parser: 'micromark',
   function: (params, onError) => {
+    // An unknown style is a typo in a configuration that decides how a whole tree gets
+    // written, so it is reported rather than silently treated as the default.
+    const style = params.config.style ?? STYLES.SENTENCE_PER_LINE
+    if (!isStyle(style)) {
+      onError({
+        lineNumber: 1,
+        detail: `Unknown style "${style}": expected ${Object.values(STYLES).join(' or ')}`,
+      })
+      return
+    }
+    if (style === STYLES.SEMANTIC_BREAKS) {
+      // **This rule cannot judge that doctrine, and says so by accepting.** Deciding
+      // whether a break "had something better to take" needs the column, and
+      // `params.config` holds only this rule's own entry — measured, a rule cannot read
+      // `MD013.line_length`. `sembr-format` can, and does, so under this style the
+      // formatter is the enforcement and the rule stands aside.
+      //
+      // The cost is real and worth stating: nothing then lints the breaks, so a
+      // hand-edited document drifts until someone reruns the formatter. The same shape as
+      // a rule switched off.
+      //
+      // **So the style is not here to keep the two tools in step** — there is no check to
+      // be in step with. It is here because this is where a markdownlint user already
+      // writes a rule's settings, and `sembr-format` reading the same key is what spares
+      // them writing the doctrine twice; `config.mjs`'s `styleOf` says the same. The
+      // formatter reads `MD013.line_length` out of this same configuration for exactly
+      // that reason, and nobody calls that a borrowed surface.
+      //
+      // A `line_length` here is a request for the gate as well, paying the column twice
+      // on purpose. That check is not written, and silence would read as "your breaks are
+      // fine" — so it refuses instead.
+      if (params.config.line_length !== undefined) {
+        onError({
+          lineNumber: 1,
+          detail: `Style "${style}" does not gate yet: drop line_length and let sembr-format enforce it`,
+        })
+      }
+      return
+    }
     // Mid-line sentence ends come from `midLineEnds` — the same predicate the
     // formatter's self-check uses, over `sentencesOf` with the configured
     // abbreviations and the shared stitching, so a line the formatter emits is a
     // line this rule accepts. The default list is English-plus-French;
     // `abbreviations` adds to it rather than replacing it.
     const extra = Array.isArray(params.config.abbreviations) ? params.config.abbreviations : []
-    const headings = new Set()
-    for (const token of filterByTypes(params.parsers.micromark.tokens, ['atxHeading'])) {
-      for (let line = token.startLine; line <= token.endLine; line++) headings.add(line)
+    // **The lines the formatter would touch, asked positively.** This subtracted
+    // `atxHeading` from the prose lines by hand, which is an attempt to name the
+    // formatter's paragraph set and misses at one seam: a *setext* heading
+    // (two sentences above a row of `=`) is prose to the negative filter and a heading
+    // to micromark, so the rule reported a line `sembr-format` will never reflow —
+    // `--fix` was the only way out, and the lockstep this package is organised around was
+    // a coincidence there. Asking micromark for `paragraph` gives exactly the formatter's
+    // set, verified on a document holding both heading styles.
+    const paragraphs = new Set()
+    for (const token of filterByTypes(params.parsers.micromark.tokens, ['paragraph'])) {
+      for (let line = token.startLine; line <= token.endLine; line++) paragraphs.add(line)
     }
 
     eachProseLine(params, (masked, source, lineNumber) => {
-      // A heading is one unit and cannot be split, whatever punctuation it holds.
-      if (headings.has(lineNumber)) return
+      // Only a paragraph: a heading is one unit and cannot be split, whatever
+      // punctuation it holds, and the formatter leaves everything else alone too.
+      if (!paragraphs.has(lineNumber)) return
       for (const { end, gap } of midLineEnds(masked, extra)) {
         onError({
           lineNumber,
@@ -194,4 +267,73 @@ const splitInlineSpan = {
   },
 }
 
-export default [orphanPunctuation, nonBreakingSpace, oneSentencePerLine, splitInlineSpan]
+/**
+ * The function-word tell: a line that ends on an article, a preposition, a conjunction or
+ * a pronoun broke where no clause closes, so the column chose that break and not the
+ * meaning. It is the half `SEMBR003` cannot see — that rule reads where a sentence
+ * *starts* — and the better proxy for a break nobody meant. Measured over a 42-document
+ * corpus at a width of 120: 843 such lines in the source, 48 after a reflow.
+ *
+ * **Off by default, and a measure rather than a gate**, which is why it ships at all:
+ * `sembr-report` exists to count every rule the package has, including the ones a
+ * configuration disables, and this is the number that repository had no way to see.
+ *
+ * It cannot be a gate, and the reason is in `format.mjs`: `wrap`'s last resort emits a
+ * column-chosen break on purpose, when a sentence holds no internal punctuation and the
+ * ceiling is in the way — which item 6 of the spec permits. So a conforming formatter
+ * produces a few of these, and a repository that turned this on as an error would be
+ * fighting its own `--fix`. No `fixInfo` either: moving a break is reflowing, which is a
+ * formatter's job.
+ */
+const columnChosenBreak = {
+  names: ['SEMBR005', 'sembr-column-chosen-break'],
+  description: 'A line ends on a function word, so the break fell mid-clause',
+  // **Not the `sembr` tag**, which is the switch for the rules that *enforce* the
+  // practice — `config: { sembr: true }`, what this package's own tests use. Giving a
+  // measure that switch turned it into a gate at once, and it flagged the formatter's own
+  // deliberate last resort: three lockstep tests went red, which is the trap arriving
+  // rather than being imagined. `sembr-report` counts by rule name, not by tag, so it sees
+  // this either way.
+  tags: ['sembr-measure'],
+  parser: 'micromark',
+  function: (params, onError) => {
+    const extra = Array.isArray(params.config.function_words) ? params.config.function_words : []
+    const words = new Set([...DEFAULT_FUNCTION_WORDS, ...extra].map((w) => w.toLowerCase()))
+    // A paragraph's last line ends because the paragraph does, not because anything chose
+    // to break there.
+    const ends = new Set()
+    const inside = new Set()
+    for (const token of filterByTypes(params.parsers.micromark.tokens, ['paragraph'])) {
+      ends.add(token.endLine)
+      for (let line = token.startLine; line <= token.endLine; line++) inside.add(line)
+    }
+    eachProseLine(params, (masked, source, lineNumber) => {
+      if (!inside.has(lineNumber) || ends.has(lineNumber)) return
+      // A hard line break is the author's break, not the column's — and `format` keeps it,
+      // so a tell reported here could never be cleared by a reflow.
+      if (HARD_BREAK.test(source)) return
+      // Punctuation makes it a boundary, and the tell does not apply there. Read on the
+      // masked line, so a full stop inside a code span is not mistaken for one.
+      if (BOUNDARY.test(masked.trimEnd())) return
+      // **Emphasis markers come off the word, and nothing else does.** `MASKED_SPANS`
+      // carries no `emphasis` and no `strong` — emphasis is prose, and a sentence can end
+      // inside it — so a line ending on `*and*` always had its word here and the tell was
+      // missed for want of this strip alone. Three lines over a 42-document corpus, which
+      // is small; a measure that misses silently is not.
+      //
+      // The backtick stays on, and that is what keeps the reading masked: a code span is
+      // already filler by here, and `` `the` `` at a line end is a technical token and not
+      // the word it spells. Every decision in this rule set is taken on the masked line.
+      const last = masked.trimEnd().split(/\s+/).pop() ?? ''
+      const word = last.replace(/^[*_]+|[*_]+$/g, '')
+      if (!words.has(word.toLowerCase())) return
+      onError({
+        lineNumber,
+        detail: `The line ends on "${word}", where no clause ends`,
+        context: source.trimEnd().slice(-40),
+      })
+    })
+  },
+}
+
+export default [orphanPunctuation, nonBreakingSpace, breakStyle, splitInlineSpan, columnChosenBreak]
