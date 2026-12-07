@@ -1,22 +1,16 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lint } from 'markdownlint/promise'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
+import { cleanupSandboxes, sandbox } from './fixtures/sandbox'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import rules from './index.mjs'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { report } from './report.mjs'
 
-/** A directory holding the given files, named by path relative to it. */
+/** A directory holding the given files, with each one's full path. */
 function withFiles(files: Record<string, string>): { dir: string; paths: string[] } {
-  const dir = mkdtempSync(join(tmpdir(), 'sembr-report-'))
-  const paths = Object.entries(files).map(([name, content]) => {
-    const path = join(dir, name)
-    writeFileSync(path, content)
-    return path
-  })
-  return { dir, paths }
+  const dir = sandbox(files, 'sembr-report-')
+  return { dir, paths: Object.keys(files).map((name) => join(dir, name)) }
 }
 
 const MID_LINE = '# T\n\nUne phrase. Une autre sur la même ligne.\n'
@@ -100,7 +94,7 @@ describe('report, past an inline directive', () => {
 
   it('counts a line its own trailing comment disables', async () => {
     const { paths } = withFiles({
-      'doc.md': `# T\n\nUne phrase. Une autre. <!-- markdownlint-disable-line -->\n`,
+      'doc.md': '# T\n\nUne phrase. Une autre. <!-- markdownlint-disable-line -->\n',
     })
     expect((await report(paths)).totals).toEqual({ SEMBR003: 1 })
   })
@@ -143,3 +137,5 @@ describe('report, as a stable document', () => {
     expect(found.files).toEqual([])
   })
 })
+
+afterAll(cleanupSandboxes)

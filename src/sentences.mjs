@@ -30,6 +30,30 @@ export const LEADING_MARKUP = /^(\s*(?:>\s*)*)((?:[-*+]|\d+[.)])\s+)?/
 export const ORPHAN_PUNCTUATION = ':;!?»,)'
 
 /**
+ * A boundary of meaning, at the end of a token: the sentence-final marks, the clause
+ * marks of the spec's item 5 (`,` `;` `:` `—`), and the closing delimiters that may trail
+ * one.
+ *
+ * **It lives here so that it can be shared**, which it is not yet: `sembr-format` picks
+ * its breaks with it and nothing else reads it. `SEMBR003` would need it to judge a break
+ * off a boundary, and under `semantic-breaks-only` it stands aside instead — so no test
+ * exercises the pair. The move is the intent, not an invariant: two copies would make the
+ * lockstep between formatter and rule a coincidence, and one copy is what makes it
+ * possible to be a property later.
+ */
+export const BOUNDARY = /[.!?;:,—»)\]]["»)\]]?\*{0,2}$/
+
+/**
+ * A hard line break: two or more trailing spaces, or a trailing `\`.
+ *
+ * **It is the author's break, and both tools owe it the same answer.** The formatter keeps
+ * it — a flow segment ends there — and `SEMBR005` must not read the line as one the column
+ * broke, or it reports a tell no reflow can ever clear, since the reflow is what preserves
+ * it. Shared rather than copied for exactly that reason.
+ */
+export const HARD_BREAK = / {2,}$|\\$/
+
+/**
  * Extra abbreviations, added on top of `sentence-splitter`'s built-in English
  * list so a default configuration handles French prose too — these are the stops
  * French writes mid-sentence; the rest of the tool is language-agnostic. Both the
@@ -40,6 +64,113 @@ export const ORPHAN_PUNCTUATION = ':;!?»,)'
  * with the rule.
  */
 export const DEFAULT_ABBREVIATIONS = ['p.', 'ex.', 'cf.', 'réf.', 'env.', 'M.', 'Mme', 'éd.']
+
+/**
+ * The closed classes a clause never ends on: articles, prepositions, conjunctions,
+ * pronouns. English and French, because those are the two languages this package's own
+ * corpus is written in — `function_words` adds to the list rather than replacing it, which
+ * is how a third language joins.
+ *
+ * **The list *is* the rule**, so it is data and not a regex: a line ending on one of these
+ * broke mid-clause, since no clause closes on `the` or `et`. Followed by punctuation the
+ * word is at a boundary and the tell does not apply, which `BOUNDARY` decides.
+ */
+export const DEFAULT_FUNCTION_WORDS = [
+  // English
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'but',
+  'nor',
+  'so',
+  'yet',
+  'if',
+  'as',
+  'than',
+  'that',
+  'of',
+  'to',
+  'in',
+  'on',
+  'at',
+  'by',
+  'for',
+  'with',
+  'from',
+  'into',
+  'onto',
+  'over',
+  'under',
+  'between',
+  'through',
+  'during',
+  'without',
+  'within',
+  'about',
+  'against',
+  'it',
+  'its',
+  'this',
+  'these',
+  'those',
+  'their',
+  'his',
+  'her',
+  'our',
+  'your',
+  'whose',
+  'which',
+  'who',
+  'whom',
+  // French
+  'le',
+  'la',
+  'les',
+  'un',
+  'une',
+  'des',
+  'du',
+  'de',
+  'au',
+  'aux',
+  'à',
+  'et',
+  'ou',
+  'ni',
+  'mais',
+  'donc',
+  'car',
+  'que',
+  'qui',
+  'dont',
+  'où',
+  'en',
+  'dans',
+  'sur',
+  'sous',
+  'par',
+  'pour',
+  'avec',
+  'sans',
+  'vers',
+  'chez',
+  'entre',
+  'depuis',
+  'pendant',
+  'ce',
+  'cet',
+  'cette',
+  'ces',
+  'son',
+  'sa',
+  'ses',
+  'leur',
+  'leurs',
+  'notre',
+  'votre',
+]
 
 /** `sentence-splitter` options with `abbreviations` folded into its own list. */
 function abbrOptions(abbreviations) {

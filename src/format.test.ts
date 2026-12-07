@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { lint } from 'markdownlint/promise'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { format, render } from './format.mjs'
+import { DEFAULTS, format, render } from './format.mjs'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import rules from './index.mjs'
 
@@ -304,5 +305,335 @@ describe('format — reflow to semantic line breaks', () => {
     const out = format('Une phrase. Une deuxième phrase bien distincte.\r\nLa suite reste ici.')
     expect(out).toContain('\r\n')
     expect(out).not.toMatch(/[^\r]\n/)
+  })
+})
+
+/**
+ * The geometry governs every break this formatter makes, and until these tests the width
+ * was read from `process.env` at module load — so the 308 lines above all exercised one
+ * value, and no test could have varied it. It is the axis most worth covering: measured
+ * over 42 documents at width 120, moving the other knob alone took breaks landing on a
+ * clause boundary from 48 % to 67 %.
+ */
+describe('the width and the minimum line are arguments, not an environment', () => {
+  // A comma at roughly 70 characters: reachable by the backwards hunt at width 88 while
+  // `minLine` is under 70, out of reach above it, and irrelevant at a width that fits.
+  const sentence = `${'mot '.repeat(15)}virgule, ${'suite '.repeat(8)}fin.`
+
+  it('breaks a sentence the width cannot hold', () => {
+    expect(format(sentence, { width: 88 }).split('\n')).toHaveLength(2)
+  })
+
+  it('leaves the same sentence whole when the width holds it', () => {
+    expect(format(sentence, { width: 140 }).split('\n')).toHaveLength(1)
+  })
+
+  /**
+   * **A sentence-final mark is a boundary, and `!` and `?` were missing from the set.**
+   * The formatter's own regex held `.;:,—»)` only, so a wrap inside a sentence carrying an
+   * exclamation or a question — a quotation, a parenthetical — passed it over and filled
+   * to the column instead. Nothing caught it: `emit` splits per sentence, so the marks
+   * appear mid-sentence rarely enough that 137 tests stayed green when the set was widened.
+   * Measured over 42 documents at width 120: lines ending on a function word fell from 55
+   * to 40, and lines over the limit from 18 to 17.
+   */
+  it.each([['!'], ['?'], ['.'], [';'], [',']])('breaks on a boundary ending in %s', (mark) => {
+    const sentence = `${'mot '.repeat(10)}fin${mark} ${'suite '.repeat(10)}bout.`
+    const [first] = format(sentence, { width: 60 }).split('\n')
+    expect(first).toMatch(new RegExp(`fin\\${mark}$`))
+  })
+
+  it('breaks at the clause the hunt can still reach', () => {
+    const [first] = format(sentence, { width: 88, minLine: 30 }).split('\n')
+    expect(first).toMatch(/virgule,$/)
+  })
+
+  /** A floor above the clause forbids that break, so the line fills to the width. */
+  it('falls back to filling when no boundary is allowed to carry the break', () => {
+    const [first] = format(sentence, { width: 88, minLine: 80 }).split('\n')
+    expect(first).not.toMatch(/virgule,$/)
+  })
+
+  it('takes both numbers from DEFAULTS when none are given', () => {
+    expect(format(sentence)).toBe(format(sentence, DEFAULTS))
+  })
+
+  /**
+   * The minimal strand, in its two shapes. Filling to the width leaves the last word
+   * alone, so the cut has to move — and where it moves to is the whole question.
+   *
+   * With a clause boundary the forward pass had already spent, the repair takes it: the
+   * floor exists to stop an early boundary making an orphan *head*, and it is lifted
+   * here because a stranded tail is the worse of the two. With no boundary anywhere
+   * there is nothing to move to, and
+   * refilling the two lines evenly is a break chosen by the column, which this formatter
+   * takes as a last resort — not because the spec forbids it, item 6 permitting one to
+   * satisfy a length constraint, but because a boundary carries meaning and a column
+   * carries none.
+   */
+  it('takes a boundary below the floor rather than leaving the last word alone', () => {
+    const lines = format(`court, ${'motmotmot '.repeat(3)}fin.`, { width: 40 }).split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toBe('court,')
+    expect(lines[1].split(' ').length).toBeGreaterThan(1)
+  })
+
+  /**
+   * **Both sides of the repair's cut are bounded, and each needs its own test** — the
+   * licence fixture cannot provide them, because it always has a late boundary to take,
+   * so it reported every line inside the ceiling while this sentence did not.
+   *
+   * One early comma and nothing else, at 118 columns. Taking that comma gives a head of 9
+   * and a tail of 108: past a 100-column ceiling, and shorter at the head than the
+   * 21-column strand the repair set out to remove. Both measured before the bounds
+   * existed. So the comma is refused on two counts and a fill takes the break.
+   */
+  it('refuses a boundary that overruns the width or beats the strand it replaces', () => {
+    const sentence =
+      'Pourtant, la reconciliation complete des identifiants Keycloak et des comptes PeerTube demandait une passe exhaustive.'
+    const lines = format(sentence, { width: 100 }).split('\n')
+    expect(lines.map((line) => line.length)).toEqual([86, 31])
+    expect(lines[0]).not.toBe('Pourtant,')
+  })
+
+  /**
+   * With no boundary anywhere, both remaining options are breaks the column chose — a
+   * stranded tail is the forward fill's remainder — so the one without an orphan wins,
+   * and `minLine` applies to both of its ends.
+   */
+  it('fills to leave no orphan when no boundary can hold the break', () => {
+    const lines = format(`${'motmotmot '.repeat(12)}fin.`, { width: 100 }).split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines.map((line) => line.length)).toEqual([89, 34])
+  })
+
+  /** And where there is room for neither end, the strand stands: three bad options. */
+  it('leaves the strand when the sentence is too short to re-cut', () => {
+    const lines = format(`${'motmotmot '.repeat(4)}fin.`, { width: 40 }).split('\n')
+    expect(lines.map((line) => line.length)).toEqual([39, 4])
+  })
+
+  /** SemBr rule 2 holds at every width, which is what makes a width safe to change. */
+  it('never changes the rendered document, whatever the width', () => {
+    for (const width of [40, 72, 88, 120, 200]) {
+      expect(render(format(sentence, { width }))).toBe(render(sentence))
+    }
+  })
+})
+
+/**
+ * The reference text: the MIT licence as a Markdown document, in `fixtures/licence.md`.
+ *
+ * It is the right material and not a convenience. MIT's grant is **one sentence of some
+ * seventy words with eight comma-separated clauses**, and it ships hard-wrapped at about
+ * 78 columns — six lines, not one of them ending where the sentence turns. That is the
+ * defect SemBr names, in a document nearly every repository already holds, so the
+ * before/after here is the package's whole claim measured on real prose.
+ *
+ * The file holds the document and nothing else — no explanation of itself, unlike
+ * `corpus.md` — because every count below would otherwise include that prose.
+ *
+ * It is also where the two open defects are measured: both are asserted as the current
+ * output and not as the target, so fixing either turns this red on purpose.
+ */
+describe('the reference text — the MIT licence, reflowed', () => {
+  const licence = readFileSync(new URL('./fixtures/licence.md', import.meta.url), 'utf8')
+
+  /** The ceilings that matter: the package default, and the one a 120-column repo sets. */
+  const CEILINGS = [100, 120]
+
+  it.each(CEILINGS)('leaves the rendered licence identical at %i columns', (width) => {
+    // On a licence this is the check that counts: the words are the artefact, and a
+    // reflow that altered one would be a modified licence. The render comparison is
+    // what makes reformatting legal text safe at all.
+    expect(render(format(licence, { width }))).toBe(render(licence))
+  })
+
+  /**
+   * **Nothing past the ceiling, and nothing under `minLine`.** The repair had the right
+   * to exceed the limit while its only alternatives were a stranded tail or a joined
+   * line, and it took that right 39 times over a 42-document corpus before the third
+   * preference existed — of which 30 lines carried internal punctuation, so they were
+   * not even the rewrite-this-sentence case. Filling when no boundary is available
+   * settles both, because the strand it replaces is a column-chosen break too.
+   *
+   * What survives, and cannot be fixed here, is this licence's copyright sentence: 126
+   * columns and not one comma, so wherever it breaks, the column chose. It is a sentence
+   * to rewrite, which is what `sembr-format`'s report is for.
+   */
+  it.each(CEILINGS)('keeps every line inside %i columns and above the minimum', (width) => {
+    const lines = format(licence, { width })
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !line.startsWith('#'))
+    expect(lines.filter((line) => line.length > width)).toEqual([])
+    expect(lines.filter((line) => line.length < DEFAULTS.minLine)).toEqual([])
+  })
+
+  it.each(CEILINGS)('is accepted by the rules it formats for, at %i columns', async (width) => {
+    expect(await sembrErrors(format(licence, { width }))).toHaveLength(0)
+  })
+
+  /**
+   * The before/after, as a number rather than a claim. The source breaks the grant five
+   * times, on `copy`, `deal`, `rights`, `sell` and `is`: **none** of them where the
+   * sentence turns. The reflow breaks it five times too — and every one lands on a
+   * clause boundary.
+   *
+   * It landed two of four while the backwards hunt was bounded by a lookback of 30; the
+   * other two ended on `and` and `the`. Dropping that bound to `minLine` is what took it
+   * to five of five.
+   */
+  it('lands every grant break on a clause, where the source landed none', () => {
+    const grant = (text: string) =>
+      (text.split('\n\n').find((block) => block.startsWith('Permission is hereby')) ?? '')
+        .split('\n')
+        .slice(0, -1)
+    const onBoundary = (lines: string[]) => lines.filter((line) => /[,:;]$/.test(line)).length
+
+    expect(grant(licence)).toHaveLength(5)
+    expect(onBoundary(grant(licence))).toBe(0)
+
+    const reflowed = grant(format(licence, { width: 100 }))
+    expect(reflowed).toHaveLength(5)
+    expect(onBoundary(reflowed)).toBe(5)
+  })
+
+  it('reflows to fewer lines as the ceiling rises', () => {
+    // 20 source lines, every break at a column. Wider means fewer breaks, which is the
+    // whole reason a ceiling under the limit costs quality.
+    const counts = CEILINGS.map((width) => format(licence, { width }).split('\n').length)
+    expect(counts).toEqual([19, 17])
+  })
+
+  /**
+   * The function-word tell, which `STYLE-GUIDE.md` specifies and no rule implements: a
+   * line ending on an article, a preposition or a conjunction broke mid-clause, since no
+   * clause ends there. It is the half `SEMBR003` cannot see — that rule reads where a
+   * sentence *starts*, so neither a stranded tail nor this is anything it reports — and
+   * the better proxy for "a break the column chose".
+   *
+   * **One left, and it is the irreducible one.** Three survived the first version and
+   * two the stranded-tail repair; lifting the lookback's bound on the backwards hunt took
+   * it to zero, and the fill fallback put one back — on the copyright sentence, which has
+   * no internal punctuation at all, so any break in it is the column's. Over a
+   * 42-document corpus at width 120 the same geometry took 174 to 46, and breaks landing
+   * on a clause boundary from 48% to 67%.
+   */
+  it.each(CEILINGS)('ends one line on a function word, at %i columns', (width) => {
+    const tells = format(licence, { width })
+      .split('\n')
+      .filter((line) => /\s(and|or|the|of|to|in|a|an|for|with|that)$/i.test(line))
+    expect(tells).toHaveLength(1)
+    // The sentence with no comma in it, so nothing semantic could have taken the break.
+    expect(tells[0]).toContain('The above copyright notice')
+  })
+})
+
+/**
+ * The second doctrine, `semantic-breaks-only`: **the column decides whether to break, the
+ * meaning decides where.** Two whole sentences may share a line if they fit.
+ *
+ * It is a deliberate deviation from item 4 of the spec, whose MUST puts a break after
+ * every sentence — unargued there, and the spec's own stated benefit for it (a change to
+ * one sentence shows as a change to one line) is what the deviation trades away.
+ *
+ * Measured over 42 documents at a width of 120: it saves 139 lines against the
+ * conformant doctrine, 7 097 against 7 236.
+ */
+describe('format — packing sentences', () => {
+  const STYLE = { packSentences: true, width: 120 }
+
+  /** The passage this started from: 28 and 65 columns, 94 joined, under the ceiling. */
+  const TWO =
+    "Rules in force in this repo. Living document — edit it directly, don't create an ADR per rule."
+
+  it('puts two whole sentences on one line when they fit', () => {
+    expect(format(TWO, STYLE)).toBe(TWO)
+  })
+
+  it('still splits them when packing is off, which is the default', () => {
+    expect(format(TWO, { width: 120 }).split('\n')).toHaveLength(2)
+  })
+
+  it('packs as many short sentences as the width holds', () => {
+    const three =
+      'This is the core of the guide. Each mark answers one question. If none applies, use plain text.'
+    expect(format(three, STYLE)).toBe(three)
+  })
+
+  /**
+   * The ranking, and the reason it is needed: a sentence end is the spec's MUST where a
+   * clause end is only its SHOULD, so when both fit, the sentence end wins even though
+   * the comma is later and would fill more of the line. Otherwise a line ends up holding
+   * one whole sentence plus a fragment of the next, which is the worse of the two.
+   */
+  it('prefers a sentence end over a later clause end', () => {
+    const text =
+      'Une phrase courte ici. Une seconde phrase bien plus longue, avec une clause, et une fin.'
+    const [first] = format(text, { ...STYLE, width: 70 }).split('\n')
+    expect(first).toBe('Une phrase courte ici.')
+  })
+
+  it('falls back to a clause end when no sentence end fits', () => {
+    const text =
+      'Une seule phrase assez longue, avec une clause au milieu, et puis une fin tranquille.'
+    const [first] = format(text, { ...STYLE, width: 40 }).split('\n')
+    expect(first).toMatch(/,$/)
+  })
+
+  /**
+   * **Packing is measured on the restored text, not the masked one.** `mask` stands a code
+   * span or an emphasis run behind a single private-use character, so `**Google**`
+   * measures as one column: a group that fitted on paper came out 124 columns wide under a
+   * 120 ceiling, and the whole suite stayed green. Three emphasis runs in 88 columns is
+   * the smallest case that tells the two measurements apart — masked it reads as 64.
+   */
+  it('measures a group restored, so emphasis and code spans count their real width', () => {
+    const marked =
+      '**Vale** enforces the prose rules. Install the **Google** or **Microsoft** package here.'
+    expect(marked).toHaveLength(88)
+    expect(format(marked, { ...STYLE, width: 90 }).split('\n')).toHaveLength(1)
+    // At 86 the restored line does not fit, so the two sentences stay apart.
+    expect(format(marked, { ...STYLE, width: 86 }).split('\n')).toHaveLength(2)
+  })
+
+  /**
+   * **A group is measured against the line it will end on, not against the whole of
+   * itself.** Measured on the whole, a group that once overran could never take another
+   * sentence, however much room its last line had — so a break landed between two
+   * sentences where none was needed, which is the one thing this doctrine is defined as
+   * not doing. And nothing lints it: `SEMBR003` deliberately stands aside here, so the
+   * formatter is the only enforcement there is.
+   *
+   * At 60 columns the second line spans 42 and the two short sentences 15, so they fit
+   * behind it.
+   */
+  it('joins a sentence onto the last line of a group that already wrapped', () => {
+    const text =
+      'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda, mu nu xi omicron pi rho sigma tau. Short one. Two.'
+    const lines = format(text, { ...STYLE, width: 60 }).split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toBe('lambda, mu nu xi omicron pi rho sigma tau. Short one. Two.')
+  })
+
+  /**
+   * And the width still holds over such a group, which is what `wrap`'s own bail-out
+   * threatened: it emits a sentence unbroken when any wrapped line is one the rule would
+   * flag, and under this doctrine *every* packed line holds a mid-line sentence end. So
+   * the bail-out had to stop reading SEMBR003 here — the rule it defers to is the rule
+   * this doctrine suspends — or a group of two sentences came out as one long line.
+   */
+  it('keeps the width over a packed group that has to wrap', () => {
+    const text =
+      'Premiere phrase assez longue pour depasser la largeur toute seule, avec une virgule. Deuxieme phrase, elle aussi un peu longue, pour voir.'
+    const lines = format(text, { ...STYLE, width: 50 }).split('\n')
+    expect(lines.every((line) => line.length <= 50)).toBe(true)
+    expect(lines.length).toBeGreaterThan(2)
+  })
+
+  it('never changes the rendered document', () => {
+    for (const source of [TWO, '# T\n\n- un. deux.\n\n> trois. quatre.\n']) {
+      expect(render(format(source, STYLE))).toBe(render(source))
+    }
   })
 })

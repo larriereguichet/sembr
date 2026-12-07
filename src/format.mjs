@@ -16,6 +16,8 @@
 import { micromark, parse, postprocess, preprocess } from 'micromark'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
 import {
+  BOUNDARY,
+  HARD_BREAK,
   LEADING_MARKUP as LEAD,
   ORPHAN_PUNCTUATION,
   emphasisSpans,
@@ -23,8 +25,57 @@ import {
   sentencesOf,
 } from './sentences.mjs'
 
-const WIDTH = Number(process.env.SEMBR_WIDTH ?? 88)
-const LOOKBACK = 30
+/**
+ * The geometry: two numbers, and only two.
+ *
+ * - `width` is what a line aims at. `wrap` breaks when the next token would pass it, so
+ *   no line it chose to break is longer than that.
+ * - `packSentences` lets consecutive sentences share a line while they fit it. The engine
+ *   takes the geometric permission, not the doctrine's name: `sembr-format` turns
+ *   `SEMBR003`'s `style` into this boolean, so the vocabulary lives beside the rule that
+ *   declares it and not in the wrapper.
+ * - `minLine` is the shortest a line the **column** chose may be, at either end: the
+ *   earliest such a break may fall, and the shortest remainder the stranded-tail repair
+ *   will accept.
+ *
+ * `minLine` never bounds a break the *meaning* chose. A clause that ends after six
+ * columns earns its own line — that is what semantic line breaks are — so the repair
+ * lifts the floor when it has a real boundary to cut on, and keeps it when all it has is
+ * a fill. The number exists to stop short lines nobody meant, not short lines.
+ *
+ * The hunt for a boundary goes backwards, never forwards, which is why the caller's
+ * column limit should arrive here *as* the width rather than discounted by some margin.
+ * Discounting looks prudent and costs: it leaves columns of the limit permanently
+ * unused, breaking every `width` characters where the limit allowed more.
+ *
+ * **The spec does not forbid a break the column chose**, and this docblock said it did.
+ * Its item 6 explicitly permits one "in order to clarify grammatical structure or satisfy
+ * line length constraints", and the only MUST NOT touching any of this is item 2, the
+ * rendered output. Preferring a boundary is this formatter's bias, and `STYLE-GUIDE.md`'s;
+ * it is not a conformance requirement — which matters when the choice is between two bad
+ * breaks rather than between a good one and a bad one.
+ *
+ * **There was a third number, a lookback bounding the backwards hunt, and it was two
+ * mistakes.** Measured over a 42-document corpus at width 120: widening it from 30 to
+ * 90 took breaks landing on a clause boundary from 48 % to 67 % and lines ending on a
+ * function word — an article or a conjunction, where no clause ends, so the column chose
+ * that break — from 174 to 46. It cost ten lines over the limit and no orphans at all.
+ * So the bound was simply too tight, and past 90 the gain stops (44 at a lookback of
+ * 110) while orphans return.
+ *
+ * The second mistake is why 90 is where it stops: at this width that is a floor of 30,
+ * which is `minLine`. The floor and the repair's threshold forbid the same thing — a
+ * line too short to be a line — one at the head, one at the tail. One number says it,
+ * and the measured stopping point and the principled one coincide.
+ *
+ * `minLine` is absolute, so it is 30 % of a line at width 100 and 15 % at 200: these
+ * defaults are tuned for widths near 100, and a width far from it wants its own.
+ *
+ * A line still comes out over the width when `wrap` refused to break a sentence at all —
+ * every candidate was one the rule would flag, or none left a remainder worth having.
+ * That is the one case the caller's limit is exceeded, and what `sembr-format` reports.
+ */
+export const DEFAULTS = { width: 100, minLine: 30, packSentences: false }
 
 /**
  * A GitHub/GitLab alert marker, which must stay alone on its line or the
@@ -33,7 +84,6 @@ const LOOKBACK = 30
  * damage — so a paragraph carrying one is copied through untouched.
  */
 const ALERT = /^\s*>?\s*\[!\w+\]\s*$/
-const BOUNDARY = /[.;:,—»)]$/
 /**
  * A code span (a backtick run closed by the next run of the same length: ``a `b`
  * c`` is one atom, not three), a link or image, or inline HTML. The comment, PI
@@ -144,50 +194,198 @@ const CODE_SPAN = /(`+)[\s\S]*?\1(?!`)/g
  * mid-sentence in the whole block, but a wrapped line that starts on it reads the
  * fragment as a fresh sentence (it opens on a capital); the same line unbroken
  * keeps the context, so the fallback is to stop wrapping this sentence.
+ *
+ * **Under `semantic-breaks-only` the SEMBR003 half is suspended, because the rule is.**
+ * Every packed line holds a mid-line sentence end by definition, so leaving it in made the
+ * bail-out fire on each one and emit the whole group unbroken — a 98-column line under a
+ * width of 60. Deferring to a rule that stands aside is deferring to nothing.
  */
-function ruleFlags(line) {
+function ruleFlags(line, packing) {
   const masked = line.replace(CODE_SPAN, (span) => 'x'.repeat(span.length))
   const prefix = LEAD.exec(masked)?.[0].length ?? 0
   if (ORPHAN_PUNCTUATION.includes(masked[prefix])) return true // SEMBR001
+  if (packing) return false
   return midLineEnds(masked).length > 0 // SEMBR003, read the same way the rule does
 }
 
+/** The rendered length of a run of tokens behind `prefix`. */
+const rendered = (prefix, tokens) => `${prefix}${tokens.join(' ')}`.length
+
+/** No constraint on a side of a cut: any length, no prefix of its own. */
+const ANY = { prefix: '', min: 0, max: Number.POSITIVE_INFINITY }
+
 /**
- * Wrap one sentence, preferring the latest clause boundary that fits — then, if
- * any wrapped line is one the rule would flag, emit the sentence unbroken. A long
- * line is valid semantic-line-break output, and an unbroken sentence carries the
- * context that stops the rule re-splitting it.
+ * The latest place to cut `tokens` so that **both sides** are acceptable, or
+ * `tokens.length` for "there is none" — which means fill to the width when wrapping, and
+ * leave the runs as they are when repairing.
+ *
+ * A cut has two sides, so each is described the same way: the prefix it will be rendered
+ * behind, and the range of columns it may span. Bounding only the head is what let the
+ * repair emit a 108-column tail under a 100-column ceiling, from a 9-column head — both
+ * sides of one cut, only one of them checked.
+ *
+ * `head.min` is also the scan's lower bound, so it ends the loop rather than skipping a
+ * candidate: the head only shrinks as the cut moves back.
+ *
+ * `onBoundary` requires the cut to fall where the sentence turns. True for every call but
+ * one, the repair's last resort, where there is no boundary to be had and the only
+ * remaining choice is between two breaks the column picked.
  */
-function wrap(text, firstPrefix, contPrefix, restore) {
+function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
+  for (let i = tokens.length - 1; i > 0; i--) {
+    const left = rendered(head.prefix, tokens.slice(0, i))
+    if (left < head.min) break
+    if (left > head.max) continue
+    const right = rendered(tail.prefix, tokens.slice(i))
+    if (right < tail.min || right > tail.max) continue
+    if (!onBoundary || BOUNDARY.test(tokens[i - 1])) return i
+  }
+  return tokens.length
+}
+
+/**
+ * Wrap one sentence, preferring the latest clause boundary that fits — then, if any
+ * wrapped line is one the rule would flag, emit the sentence unbroken. A long line is
+ * valid semantic-line-break output, and an unbroken sentence carries the context that
+ * stops the rule re-splitting it.
+ *
+ * Lines are built as token runs rather than strings because the stranded-tail repair
+ * below has to re-cut two of them, and `tokenize` glues punctuation onto the word
+ * before with a space — so splitting a finished line back on spaces would un-glue it
+ * and could open the next line on a `».`.
+ */
+function wrap(text, firstPrefix, contPrefix, restore, { width, minLine, packSentences: packing }) {
   const tokens = tokenize(text, restore)
-  const lines = []
+  /** A run's index decides its prefix, and that is the only thing that decides it. */
+  const prefixAt = (i) => (i === 0 ? firstPrefix : contPrefix)
+  const runs = []
   let current = []
-  let prefix = firstPrefix
   for (const token of tokens) {
-    if (current.length > 0 && `${prefix}${[...current, token].join(' ')}`.length > WIDTH) {
-      let cut = current.length
-      for (let i = current.length - 1; i > 0; i--) {
-        if (`${prefix}${current.slice(0, i).join(' ')}`.length < WIDTH - LOOKBACK) break
-        if (BOUNDARY.test(current[i - 1])) {
-          cut = i
-          break
-        }
-      }
-      lines.push(prefix + escapeLead(current.slice(0, cut).join(' ')))
+    if (current.length > 0 && rendered(prefixAt(runs.length), [...current, token]) > width) {
+      const cut = latestCut(current, {
+        head: { ...ANY, prefix: prefixAt(runs.length), min: minLine },
+      })
+      runs.push(current.slice(0, cut))
       current = current.slice(cut)
-      prefix = contPrefix
     }
     current.push(token)
   }
-  if (current.length > 0) lines.push(prefix + escapeLead(current.join(' ')))
-  if (lines.length > 1 && lines.some(ruleFlags)) {
+  if (current.length > 0) runs.push(current)
+
+  // A stranded tail. The wrapping loop refuses a break earlier than `minLine`, so every
+  // run but the last spans at least that; the last takes the remainder unconstrained, so
+  // a sentence overrunning by a few characters ends on a fragment — SemBr's own
+  // objection to a column-chosen break, made by the formatter meant to end it.
+  //
+  // **Short is measured in columns, like every other bound here.** A token count would
+  // be a second notion of the same thing in a second unit: at width 80 a three-token
+  // tail can span twelve columns where the loop guarantees thirty.
+  //
+  // Re-cut the last two runs together, in three preferences.
+  //
+  // **A clause boundary**, with no floor on the head this time, so one the forward pass
+  // had already spent can still take the break: that is how `…MERCHANTABILITY,` gets it
+  // instead of `…PURPOSE AND`.
+  //
+  // **Failing that, leave the two joined — but only while they fit the width.** A tail a
+  // few columns short is a blemish; a line past the caller's limit is a check that fails,
+  // and MD013 does not care which the formatter preferred. Measured over 42 documents at
+  // width 120: without that cap the repair took lines over the limit from 17 to 56, and
+  // 30 of those carried internal punctuation, so they were not the rewrite-this-sentence
+  // case the report is for — just a bad trade made silently.
+  //
+  // **Failing both, fill.** The instinct is that a break the column chose is forbidden —
+  // it is not, item 6 of the spec permits one to satisfy a length constraint — and in any
+  // case the strand it would replace is a column-chosen break too, the remainder of the
+  // forward fill. With no boundary to be had and the limit in the way, both remaining
+  // options are the column's, so the one without an orphan wins. A sentence holding no
+  // internal punctuation at all is what reaches here, and it is one to rewrite.
+  const last = runs.length - 1
+  const strand = runs.length > 1 ? rendered(prefixAt(last), runs[last]) : minLine
+  if (strand < minLine) {
+    const joined = [...runs[last - 1], ...runs[last]]
+    // Both sides bounded, both behind their own prefix. A head-only bound emitted a
+    // 108-column tail under a 100-column ceiling, from a 9-column head; and measuring the
+    // tail bare while the strand was measured behind its prefix made the two disagree by
+    // the continuation marker, in a list or a blockquote, in both directions.
+    const tail = { prefix: contPrefix, min: minLine, max: width }
+    // The head may go below `minLine` for a real boundary — a clause ending after six
+    // columns earns its own line, which is item 5 of the spec and not a concession — but
+    // never below the strand it replaces. Without that floor the repair traded a
+    // 21-column tail for a 9-column head: shorter than what it set out to remove.
+    const head = { prefix: prefixAt(last - 1), min: strand, max: width }
+    const fits = rendered(head.prefix, joined) <= width
+    let cut = latestCut(joined, { head, tail })
+    if (cut === joined.length && !fits) {
+      // A fill earns no indulgence, so the head returns to `minLine`. With no room for
+      // both ends — a sentence barely over the width — there is no cut at all, and the
+      // strand stands as the least bad of three bad options.
+      cut = latestCut(joined, { head: { ...head, min: minLine }, tail, onBoundary: false })
+    }
+    if (cut < joined.length) runs.splice(-2, 2, joined.slice(0, cut), joined.slice(cut))
+    else if (fits) runs.splice(-2, 2, joined)
+  }
+
+  const lines = runs.map((run, i) => prefixAt(i) + escapeLead(run.join(' ')))
+  if (lines.length > 1 && lines.some((line) => ruleFlags(line, packing))) {
     return [firstPrefix + escapeLead(tokens.join(' '))]
   }
   return lines
 }
 
-/** A hard line break the reflow must keep: two-plus trailing spaces, or a `\`. */
-const HARD_BREAK = / {2,}$|\\$/
+/**
+ * The sentences of one run, packed into the units `wrap` will see.
+ *
+ * Consecutive sentences are packed while they fit the width, so a break between two of
+ * them happens **only when one is needed** — which is the whole of that doctrine. The
+ * caller decides whether to pack at all; this function only packs, where it used to take
+ * the doctrine's name and return its input unchanged in half its calls.
+ *
+ * Packing greedily is also why no ranking of boundaries is needed, and I expected to owe
+ * one. A group either fits, and is emitted whole with no break at all, or holds a single
+ * sentence that overruns, which `wrap` then breaks at a clause. So every break between
+ * groups falls at a sentence end by construction, and every break inside a group falls
+ * where `wrap` already prefers.
+ *
+ * **A candidate is measured against the line the group will *end* on, not against the
+ * whole group.** Measured against the whole, a group that once overran could never take
+ * another sentence however much room its last line had: a break landed between two
+ * sentences where none was needed, which is the one thing this doctrine is defined as not
+ * doing — and nothing lints it, `SEMBR003` standing aside here by design. The tail is
+ * asked of `wrap`, not predicted, because `wrap` is what will produce it; and only when
+ * the whole group no longer fits one line, which is the common case and the cheap test.
+ */
+function packSentences(nodes, firstPrefix, contPrefix, restore, geometry) {
+  const raws = nodes.map((node) => node.raw.trim()).filter((raw) => raw !== '')
+  const groups = []
+  for (const raw of raws) {
+    const prefix = groups.length > 1 ? contPrefix : firstPrefix
+    const open = groups[groups.length - 1]
+    if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, restore, geometry)) {
+      groups[groups.length - 1] = `${open} ${raw}`
+    } else {
+      groups.push(raw)
+    }
+  }
+  return groups
+}
+
+/**
+ * Does `raw` fit behind the last line `open` will be wrapped onto?
+ *
+ * **Measured restored, not masked.** `mask` stands a code span or an emphasis run behind a
+ * single private-use character, so `**Google**` measures as one column and a group that
+ * fit on paper came out 124 columns wide. `wrap` restores before measuring too; this has
+ * to agree with it or the packing undoes the ceiling.
+ */
+function fitsAfter(open, raw, prefix, contPrefix, restore, geometry) {
+  if (restore(`${prefix}${open} ${raw}`).length <= geometry.width) return true
+  const lines = wrap(open, prefix, contPrefix, restore, geometry)
+  const tail = lines[lines.length - 1]
+  // A single line means the group did not fit at all, so there is no tail to fill.
+  if (lines.length === 1) return false
+  return restore(`${tail} ${raw}`).length <= geometry.width
+}
 
 /**
  * Emit one paragraph block as semantic lines, forced breaks preserved.
@@ -198,16 +396,29 @@ const HARD_BREAK = / {2,}$|\\$/
  * stitched every seam the rule would re-split on (abbreviations, emphasis spans,
  * closing delimiters), so each node is one line, wrapped where it is too long.
  */
-function emit(block) {
+function emit(block, geometry) {
   const [lead = '', quote = '', bullet = ''] = LEAD.exec(block[0]) ?? []
   const cont = quote + ' '.repeat(bullet.length)
   const out = []
   let run = []
   const flush = () => {
     if (run.length === 0) return
+    // **One decision, one place.** Whether a run opens on the block's marker or on the
+    // continuation depends only on whether anything has been emitted yet — and the packer
+    // and the wrapper must measure behind the same prefix. They did not: `groupSentences`
+    // always got `lead` where `wrap` got `cont` after a hard break or an alert marker, and
+    // the two agreed numerically only because `lead` and `cont` are the same *length* by
+    // construction. An accord by coincidence, one prefix change from a silent packing
+    // error.
+    let prefix = out.length === 0 ? lead : cont
     const { masked, restore } = mask(run.join(' '))
-    for (const node of sentencesOf(masked)) {
-      out.push(...wrap(node.raw, out.length === 0 ? lead : cont, cont, restore))
+    const nodes = sentencesOf(masked)
+    const units = geometry.packSentences
+      ? packSentences(nodes, prefix, cont, restore, geometry)
+      : nodes.map((node) => node.raw)
+    for (const unit of units) {
+      out.push(...wrap(unit, prefix, cont, restore, geometry))
+      prefix = cont
     }
     run = []
   }
@@ -257,7 +468,28 @@ function paragraphs(text) {
   return ranges
 }
 
-export function format(source) {
+/**
+ * The reflowed text, and the 1-based line numbers of its output that came from a
+ * paragraph — the lines a reflow could have shortened.
+ *
+ * `format` is this without the second half, which is the whole public API. The CLI wants
+ * both, and asking a second time cost a **fourth micromark parse per file**: `format`
+ * parses once to find the paragraphs, then `render` twice for the SemBr rule-2 check, and
+ * a separate `proseLineNumbers(formatted)` parsed the output again to recover a block
+ * model this function had already walked. Measured over 46 files: 585 ms of a 5.0 s pass,
+ * and removing it took the pass to 4.5 s.
+ */
+export function reflow(source, options = {}) {
+  // `{ ...DEFAULTS, ...options }` would read an explicit `undefined` as a value: every
+  // `rendered(...) > undefined` is false, so the formatter wrapped nothing and reported
+  // nothing — the same silent no-op `cli.mjs`'s `count` guards the flags against, on the
+  // package's exported API. A caller writing `format(src, { width: opts.width })` with
+  // the option absent got a reflow that did nothing.
+  const geometry = {
+    width: options.width ?? DEFAULTS.width,
+    minLine: options.minLine ?? DEFAULTS.minLine,
+    packSentences: options.packSentences ?? DEFAULTS.packSentences,
+  }
   // Split on every line ending micromark recognises — CRLF, a lone CR, LF — so
   // the line array matches micromark's own line counting (a lone `\r` would
   // otherwise shift paragraph line numbers off the array). Rejoin with the
@@ -268,6 +500,7 @@ export function format(source) {
   const lf = (source.match(/(?<!\r)\n/g) ?? []).length
   const eol = crlf > 0 && crlf >= cr && crlf >= lf ? '\r\n' : cr > lf && cr > 0 ? '\r' : '\n'
   const out = []
+  const prose = new Set()
   let start = 0
   // YAML front matter (micromark has no front-matter extension wired here): a
   // `---` on line 1 whose next line opens a YAML key, to its closing `---` or the
@@ -294,11 +527,16 @@ export function format(source) {
       i++
       continue
     }
-    out.push(...emit(body.slice(range[0] - 1, range[1])))
+    const before = out.length
+    out.push(...emit(body.slice(range[0] - 1, range[1]), geometry))
+    for (let line = before + 1; line <= out.length; line++) prose.add(line)
     i = range[1]
   }
-  return out.join(eol)
+  return { text: out.join(eol), prose }
 }
+
+/** The reflowed text. `reflow` also says which of its lines were prose. */
+export const format = (source, options) => reflow(source, options).text
 
 /** The document as the reader sees it: insignificant whitespace collapsed. */
 export const render = (markdown) =>

@@ -43,7 +43,12 @@ export async function report(files) {
   // `markdownlint-disable-line`. Without this, a file that turns a rule off at its top
   // reports the same zero the CLI gives, under a tool whose whole claim is to answer past
   // the configuration.
-  const results = await lint({ files, customRules: rules, config: EVERY_RULE, noInlineConfig: true })
+  const results = await lint({
+    files,
+    customRules: rules,
+    config: EVERY_RULE,
+    noInlineConfig: true,
+  })
 
   const totals = {}
   const perFile = []
