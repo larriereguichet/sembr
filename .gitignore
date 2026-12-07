@@ -2,3 +2,7 @@ node_modules/
 coverage/
 .idea/
 *.tgz
+
+# local context and session files, as in the sibling repositories
+*.local.md
+.claude/
