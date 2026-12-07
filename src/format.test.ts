@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { applyFixes } from 'markdownlint'
 import { lint } from 'markdownlint/promise'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
@@ -526,6 +527,117 @@ describe('the reference text — the MIT licence, reflowed', () => {
     expect(tells).toHaveLength(1)
     // The sentence with no comma in it, so nothing semantic could have taken the break.
     expect(tells[0]).toContain('The above copyright notice')
+  })
+})
+
+/** What each rule this package ships reports, by rule name — the measures included. */
+async function tally(markdown: string) {
+  const results = await lint({
+    strings: { doc: markdown },
+    customRules: rules,
+    config: { default: false, sembr: true, 'sembr-measure': true },
+  })
+  const counts: Record<string, number> = {}
+  for (const { ruleNames } of results.doc) counts[ruleNames[0]] = (counts[ruleNames[0]] ?? 0) + 1
+  return counts
+}
+
+/**
+ * The second reference text: the *Déclaration des droits de la femme et de la citoyenne*,
+ * Olympe de Gouges, 1791, in `fixtures/ddfc.fr.md`.
+ *
+ * It is the right material and not a convenience either. The licence is English, so
+ * `SEMBR002` and the clause marks `;` and `:` the backwards hunt aims at have no witness
+ * in it at all. This is French prose as Wikisource transcribes it — **with the ordinary
+ * spaces before `;` and `:` that French typography forbids**, found rather than staged,
+ * and with the long periods those marks punctuate.
+ *
+ * It is also the only fixture where the two halves of the package run **in order**: the
+ * rule's fix puts the spacing right, the formatter reflows, and the render holds through
+ * both. Neither tool alone leaves this document correct.
+ *
+ * The file's provenance sits in its own HTML comment; every test here reads the document
+ * without it, because a count that included that prose would not be the document's.
+ */
+describe('the reference text — the 1791 declaration, reflowed', () => {
+  const fixture = readFileSync(new URL('./fixtures/ddfc.fr.md', import.meta.url), 'utf8')
+  /** The document, without the provenance header that is not part of it. */
+  const declaration = fixture.slice(fixture.indexOf('# '))
+
+  /** The package default, and the one a 120-column repository sets. */
+  const CEILINGS = [100, 120]
+
+  const prose = (text: string) =>
+    text.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#'))
+
+  it.each(CEILINGS)('leaves the rendered declaration identical at %i columns', (width) => {
+    expect(render(format(declaration, { width }))).toBe(render(declaration))
+  })
+
+  it.each(CEILINGS)('reflows 78 lines into semantic ones at %i columns', (width) => {
+    expect(declaration.split('\n')).toHaveLength(78)
+    expect(format(declaration, { width }).split('\n')).toHaveLength(width === 100 ? 133 : 123)
+  })
+
+  it.each(CEILINGS)('leaves no line under the minimum at %i columns', (width) => {
+    expect(
+      prose(format(declaration, { width })).filter((l) => l.length < DEFAULTS.minLine),
+    ).toEqual([])
+  })
+
+  /**
+   * **The one line it cannot shorten, and why it is not a defect.** `mask` hides an
+   * emphasis run behind a single private-use character so that no break ever strands a
+   * `*` delimiter, which makes a line that is *entirely* one emphasis span a single
+   * token — unbreakable at any width. The subtitle is such a line, 108 columns, so it
+   * overruns a ceiling of 100 and fits one of 120. `overLong` counts it, which is what
+   * "lines this tool could not shorten" means.
+   */
+  it('cannot break a line that is one whole emphasis span', () => {
+    const over = (width: number) =>
+      prose(format(declaration, { width })).filter((l) => l.length > width)
+
+    expect(over(100)).toHaveLength(1)
+    expect(over(100)[0]).toContain('À décréter par l’Assemblée nationale')
+    expect(over(100)[0]).toHaveLength(108)
+    expect(over(120)).toEqual([])
+  })
+
+  it.each(CEILINGS)('is accepted by the rules it formats for, at %i columns', async (width) => {
+    expect(await sembrErrors(format(declaration, { width }))).toHaveLength(0)
+  })
+
+  /**
+   * The gap the source carries, as a number: 18 ordinary spaces before a `;` or a `:`,
+   * and 5 sentences that end mid-line. The spacing is the transcription's own — this
+   * fixture is not edited to produce it.
+   */
+  it('measures the French spacing and the mid-line sentence ends', async () => {
+    expect(await tally(declaration)).toEqual({ SEMBR002: 18, SEMBR003: 5 })
+  })
+
+  /**
+   * **The two halves in order**, which is the pipeline a French document needs: the fix
+   * inserts the 18 non-breaking spaces — 4 × U+00A0 before a `:`, 14 × U+202F before a
+   * `;` — and the reflow then breaks on those same marks. What survives is three
+   * column-chosen breaks, `wrap`'s deliberate last resort where a sentence holds no
+   * boundary within reach, which item 6 of the specification permits.
+   */
+  it('fixes the spacing, then reflows, and the render holds through both', async () => {
+    const spacing = await lint({
+      strings: { doc: declaration },
+      customRules: rules,
+      config: { default: false, SEMBR002: true },
+    })
+    const spaced = applyFixes(declaration, spacing.doc)
+    // Escaped rather than typed: both are invisible in a source file, and the difference
+    // between them is the whole assertion.
+    expect([...spaced].filter((c) => c === '\u00a0')).toHaveLength(4)
+    expect([...spaced].filter((c) => c === '\u202f')).toHaveLength(14)
+
+    const out = format(spaced, { width: 100 })
+    expect(render(out)).toBe(render(declaration))
+    expect(await tally(out)).toEqual({ SEMBR005: 3 })
   })
 })
 
