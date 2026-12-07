@@ -4,9 +4,10 @@
  * Where a line *should* break is a question of meaning, and no rule answers it.
  * These check what a machine can decide around the break: a line that never
  * broke where a sentence ended, a break that stranded punctuation, a break that
- * split a code span, the non-breaking spaces that stop a break happening where
- * French typography forbids one, and a line ending on a function word, where no
- * clause ends and so the column chose that break.
+ * split a code span, and the non-breaking spaces that stop a break happening
+ * where French typography forbids one. The fifth measures rather than checks: a
+ * line ending on a function word, where no clause ends, so the column chose
+ * that break.
  *
  * Plain `.mjs`: markdownlint loads the module directly, so a rule that needed a
  * build step would make linting depend on compiling.

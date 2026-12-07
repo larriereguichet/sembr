@@ -4,12 +4,12 @@
   agrees with the rule that produced it; this does not.
 
   English only. The French half is `corpus.fr.md`, and one language per file is
-  what lets `SEMBR002` be asserted absent here: an ordinary space before French
-  punctuation does not occur in English at all.
+  what lets `SEMBR002` be asserted absent here: the ordinary space it reports
+  before a `;` or a `:` does not occur in English prose.
 
-  The header is an HTML comment on purpose — `htmlFlow` is skipped whole, so no
-  count below includes this prose, which the plain-prose header it replaces was
-  part of.
+  The header is an HTML comment because the rules skip an `htmlFlow` block
+  whole, so no rule counts this prose. As plain prose it cost the fixture one
+  `SEMBR003` finding.
 -->
 
 # Corpus

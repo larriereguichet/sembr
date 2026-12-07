@@ -374,9 +374,10 @@ function packSentences(nodes, firstPrefix, contPrefix, restore, geometry) {
  * Does `raw` fit behind the last line `open` will be wrapped onto?
  *
  * **Measured restored, not masked.** `mask` stands a code span or an emphasis run behind a
- * single private-use character, so `**Google**` measures as one column and a group that
- * fit on paper came out 124 columns wide. `wrap` restores before measuring too; this has
- * to agree with it or the packing undoes the ceiling.
+ * placeholder — a private-use delimiter, the atom's index, a private-use delimiter — so
+ * `**Google**` measures as three columns rather than ten, and a group that fit on paper
+ * came out 124 columns wide. `wrap` restores before measuring too; this has to agree with
+ * it or the packing undoes the ceiling.
  */
 function fitsAfter(open, raw, prefix, contPrefix, restore, geometry) {
   if (restore(`${prefix}${open} ${raw}`).length <= geometry.width) return true

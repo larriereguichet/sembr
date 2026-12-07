@@ -170,16 +170,16 @@ describe('corpus', () => {
   it('reports the French spacing, and only where it is missing', async () => {
     const errors = await check('SEMBR002', french)
     // The colon mid-sentence, the list's lead-in, and the two list semicolons —
-    // and nothing from the table, the code block, the link or the image, which
-    // all carry the same punctuation.
+    // and nothing from the table, the code block, the code span or the image,
+    // which all carry a space before one of the same marks.
     expect(errors.map((error) => error.lineNumber)).toEqual([20, 23, 25, 26])
   })
 
   it('has nothing to say about an English document', async () => {
-    // **The rule's premise, asserted rather than claimed.** An ordinary space
-    // before `;` or `:` is a mistake in French and does not occur in English at
-    // all, which is why one rule serves both languages. The English half is a
-    // file of its own so that this can be a test.
+    // The rule's premise: an ordinary space before `;` or `:` is a mistake in
+    // French and does not occur in English prose, which is why one rule serves
+    // both languages. The English half is a file of its own so that this can be
+    // a test.
     expect(await check('SEMBR002', english)).toHaveLength(0)
   })
 
@@ -187,8 +187,8 @@ describe('corpus', () => {
     const lines = async (corpus: string) =>
       (await check('SEMBR003', corpus)).map((error) => error.lineNumber)
     // Not the clause semicolons — `it's cheap; retrofitted`, `another way**; it
-    // fails` — which end a clause and not a sentence; not the headings; not the
-    // table row that reads like one.
+    // fails` — which end a clause and not a sentence; not the table row in the
+    // French file, whose `!` would read as a sentence end.
     expect(await lines(english)).toEqual([20, 21, 24])
     expect(await lines(french)).toEqual([20])
   })

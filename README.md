@@ -143,9 +143,9 @@ The default enforces the one **MUST** of the specification about where a break f
 Sentence boundaries come from
 [sentence-splitter](https://github.com/textlint-rule/sentence-splitter),
 which already knows about abbreviations, decimals and quotation marks.
-Its list is English, so this package adds a French one — `p.`, `ex.`, `cf.`, `réf.`,
-`env.`, `M.`, `Mme`, `éd.` — and `abbreviations` adds to both rather than replacing
-them.
+Its list is English, so this package adds a French one —
+`p.`, `ex.`, `cf.`, `réf.`, `env.`, `M.`, `Mme`, `éd.` —
+and `abbreviations` adds to both rather than replacing them.
 
 The fix repeats whatever prefix keeps the line in its block — a blockquote marker,
 the indentation of a list item.
@@ -196,17 +196,16 @@ Fixable: no — moving a break is reflowing, which is a formatter's job
 The half `SEMBR003` cannot see.
 That rule reads where a sentence *starts*,
 so a line ending mid-clause is invisible to it,
-and the two are different quantities, neither of them dominating:
+and the two are different quantities:
 a document wrapped at a column ends its lines on function words,
 one not wrapped at all ends its sentences mid-line.
-`sembr-report` gives both for your own documents,
-which is the only pair that decides anything.
+`sembr-report` gives both counts for your own documents.
 
 A clause never closes on an article, a preposition, a conjunction or a pronoun,
 so a line that ends on one broke where the column chose and not the meaning.
-Punctuation after the word makes it a boundary, and the exemption applies there;
-so does a paragraph's last line, which ends because the paragraph does,
-and so does a line ending in a hard break,
+Punctuation after the word makes it a boundary, and the exemption applies there.
+It applies to a paragraph's last line too, which ends because the paragraph does,
+and to a line ending in a hard break,
 which is the author's break and not the column's.
 
 **It carries `sembr-measure`, not `sembr`, and that is deliberate.**
@@ -245,8 +244,10 @@ Reflowing means unwrapping the block first, which is a formatter's job.
 npx sembr-format doc/*.md
 ```
 
-It exits 1 if any file was skipped and 2 on a bad option,
-so a hook can tell a refusal from a rewrite.
+It exits 0 when every file was processed, and 1 when at least one was skipped:
+unreadable, under a configuration it refuses,
+or left untouched because the reflow would change the render.
+It exits 2 on a bad option or on no file at all, before it reads anything.
 
 It joins each prose block, splits it into sentences, and wraps each one at the latest
 boundary of meaning that fits — a clause end within reach, plain filling otherwise.
@@ -301,10 +302,12 @@ which is cli2's own precedence and not the order it searches in:
 it finds the cli2 file first, then settles the rules with
 `markdownlintConfig || markdownlintOptions?.config`.
 The search climbs from **each file's own directory**,
-because markdownlint resolves per file too:
-`sembr-format docs/adr/*.md` run from the repository root honours a
-`docs/adr/.markdownlint.json`, or the formatter would write a column `MD013` rejects.
-It stops **at the repository root** and no further:
+because `markdownlint-cli2` settles the configuration per directory too:
+`sembr-format docs/adr/*.md` run from the repository root
+honours a `docs/adr/.markdownlint.json`,
+or the formatter would write a column `MD013` rejects.
+It stops at the repository root, the first ancestor holding a `.git`,
+and does not climb at all where there is none:
 unbounded, a `.markdownlint.json` in a home directory
 could decide the column a checkout is reflowed to.
 
@@ -322,8 +325,8 @@ a break every `width` characters where the limit allowed more.
 the earliest a break may fall, so an early clause boundary cannot leave an orphan head,
 and the shortest remainder the stranded-tail repair will accept.
 There was a third option, a lookback bounding how far the hunt could run back,
-and every value for it was too tight:
-dropping it entirely moved more breaks onto a clause boundary,
+and it was set too tight:
+widening it moved more breaks onto a clause boundary,
 cost a few lines over the limit, and left no new orphans.
 The point where the gain stops is the point where the hunt's floor equals `--min-line`,
 which is why there is no third number.
@@ -407,8 +410,7 @@ npx sembr-report doc/*.md
 
 It reads the rules through the `markdownlint` library, which takes nothing from the
 filesystem, and prints what each one would say.
-Here it is on this package's own fixtures, which is a command a checkout can repeat —
-`npx sembr-report src/fixtures/*.md`:
+From a checkout of this package, `npx sembr-report src/fixtures/*.md` prints:
 
 ```text
     5  src/fixtures/corpus.fr.md  (SEMBR002 4, SEMBR003 1)
@@ -419,9 +421,8 @@ Here it is on this package's own fixtures, which is a command a checkout can rep
 36 in 4 of 4 file(s) — SEMBR002 22, SEMBR003 10, SEMBR005 4
 ```
 
-`SEMBR005` appears there although this repository's own configuration turns it off,
-which is the whole point:
-every rule the package ships,
+`SEMBR005` appears there although this repository's own configuration turns it off:
+the report counts every rule the package ships,
 including the ones a configuration disables —
 a comment in the document as much as a file on disk,
 since `markdownlint-configure-file` and `markdownlint-disable`
@@ -438,11 +439,11 @@ What this package covers, and what it does not:
 
 | Spec | | Here |
 | --- | --- | --- |
-| 4 | A break **MUST** occur after a sentence | `SEMBR003` with its default `style` — the only MUST about placement, and the rule `sembr-format` exists for. Its `semantic-breaks-only` style deviates from this item on purpose, and says so |
-| 2 | A break **MUST NOT** alter the rendered output | Checked against the renderer: the fixes are applied to each fixture and both renderings compared, whitespace collapsed as HTML collapses it |
-| 9 | A break **MUST NOT** occur within a hyphenated word | By construction: the formatter splits a block on spaces, so a hyphenated word is one token and no break can fall inside it |
+| 4 | A break **MUST** occur after a sentence | `SEMBR003` with its default `style` — the only MUST about placement, fixable with `--fix`, and what `sembr-format` produces by default. Its `semantic-breaks-only` style deviates from this item on purpose, and says so |
+| 2 | A break **MUST NOT** alter the rendered output | Checked against the renderer: the tests apply the fixes and the reflow to the fixtures and compare both renderings, whitespace collapsed as HTML collapses it, and `sembr-format` repeats the comparison before it writes a file |
+| 9 | A break **MUST NOT** occur within a hyphenated word | By construction: the formatter splits a sentence into tokens on spaces and the fix replaces the whitespace after a sentence, so no break can fall inside a hyphenated word |
 | 12, 13 | 80 characters **RECOMMENDED**, longer lines allowed for links and code | Not this package's business: `MD013` with `strict: false` already says exactly that |
-| 5 | A break **SHOULD** occur after an independent clause (`,` `;` `:` `—`) | **No rule.** Deciding whether a comma separates independent clauses is the part no rule answers — but `sembr-format` prefers those marks whenever it must break, and `SEMBR005` measures the breaks that fell elsewhere |
+| 5 | A break **SHOULD** occur after an independent clause (`,` `;` `:` `—`) | **No rule.** Deciding whether a comma separates independent clauses is the part no rule answers — but `sembr-format` prefers those marks whenever it must break, and `SEMBR005` counts the lines that end on a function word instead |
 | 1, 3, 6, 7, 8, 10, 11 | MAY and SHOULD, on grouping and emphasis | Editorial: not machine-checkable |
 
 `SEMBR001`, `SEMBR002` and `SEMBR004` are outside the specification.
@@ -454,9 +455,9 @@ which the specification permits (item 6) and a stricter house style need not.
 ## What the rules do not read
 
 They run on the micromark token stream, so fenced and indented code blocks,
-HTML blocks and tables are skipped whole, and code spans, link destinations and
-reference definitions, autolinks, inline HTML and images are masked inside a line
-before any rule sees it.
+HTML blocks and tables are skipped whole, and code spans, link destinations,
+reference labels, link definitions, autolinks, inline HTML and images are masked
+inside a line before any rule sees it.
 Link *text* stays visible: it is prose, and a sentence can end in it.
 
 ## Issues and patches

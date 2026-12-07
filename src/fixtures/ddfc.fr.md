@@ -1,26 +1,27 @@
 <!--
-  Déclaration des droits de la femme et de la citoyenne, Olympe de Gouges, 1791 —
-  the preamble and the seventeen articles, written in answer to the 1789 declaration
-  whose structure they take article by article.
+  Déclaration des droits de la femme et de la citoyenne, Olympe de Gouges, 1791:
+  the preamble and the seventeen articles, written in answer to the 1789
+  declaration, whose structure they take article by article.
 
-  Source: fr.wikisource.org, the six Page: units the article transcludes from the
-  facsimile "De Gouges - Les Droits de la femme, 1791.djvu" (pages 8 to 13, from
-  section s2 to section s1, which stops before the postamble), marked "Textes
-  validés" — proofread against the facsimile. Public domain: published 1791, its
-  author guillotined in 1793.
+  Source: fr.wikisource.org, the six `Page:` units the article transcludes from
+  the facsimile "De Gouges - Les Droits de la femme, 1791.djvu": pages 8 to 13,
+  from section s2 to section s1, which stops before the postamble. The text is
+  marked "Textes validés", proofread against the facsimile. Public domain:
+  published in 1791, its author guillotined in 1793.
 
-  Resolved from wiki markup, and nothing else: the templates expanded, the article
+  Resolved from wiki markup and nothing else: the templates expanded, the article
   labels written as headings, and the one paragraph a page break split rejoined.
-  The words, the 1791 spelling ("impreſcriptibles", "solemnelle", "suivans", "&"
-  for "et") and the spacing are the transcription's.
+  The words, the 1791 spelling (`impreſcriptibles`, `solemnelle`, `suivans`, `&`
+  for `et`) and the spacing are the transcription's.
 
-  Why it is here: French prose at the column, which the English licence cannot
-  reach. It carries the clause marks ";" and ":" the backwards hunt aims at, and
-  the ordinary spaces before them that French typography forbids — the gap
-  SEMBR002 exists to measure, found rather than staged.
+  Why it is here: French prose for the formatter to wrap, which the English
+  licence cannot stand in for. It carries the clause marks `;` and `:` the
+  backwards hunt aims at, and the ordinary spaces before them that French
+  typography forbids, which `SEMBR002` reports. The fixture is not edited to
+  produce them.
 
-  This header is an HTML comment on purpose: `htmlFlow` is skipped whole, so no
-  count below includes this prose.
+  The header is an HTML comment because the rules skip an `htmlFlow` block whole,
+  so no rule counts this prose.
 -->
 
 # Déclaration des droits de la femme et de la citoyenne

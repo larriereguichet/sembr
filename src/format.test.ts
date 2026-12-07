@@ -431,8 +431,9 @@ describe('the width and the minimum line are arguments, not an environment', () 
  * defect SemBr names, in a document nearly every repository already holds, so the
  * before/after here is the package's whole claim measured on real prose.
  *
- * The file holds the document and nothing else — no explanation of itself, unlike
- * `corpus.md` — because every count below would otherwise include that prose.
+ * The file holds the document and nothing else, no explanation of itself.
+ * The other fixtures carry theirs in an HTML comment, which `htmlFlow` skips, so a header
+ * costs them no finding either; what it would still move here is the line counts below.
  *
  * It is also where the two open defects are measured: both are asserted as the current
  * output and not as the target, so fixing either turns this red on purpose.
@@ -530,7 +531,7 @@ describe('the reference text — the MIT licence, reflowed', () => {
   })
 })
 
-/** What each rule this package ships reports, by rule name — the measures included. */
+/** How many times each rule this package ships fires, by identifier — `SEMBR005` included. */
 async function tally(markdown: string) {
   const results = await lint({
     strings: { doc: markdown },
@@ -546,18 +547,20 @@ async function tally(markdown: string) {
  * The second reference text: the *Déclaration des droits de la femme et de la citoyenne*,
  * Olympe de Gouges, 1791, in `fixtures/ddfc.fr.md`.
  *
- * It is the right material and not a convenience either. The licence is English, so
- * `SEMBR002` and the clause marks `;` and `:` the backwards hunt aims at have no witness
- * in it at all. This is French prose as Wikisource transcribes it — **with the ordinary
- * spaces before `;` and `:` that French typography forbids**, found rather than staged,
- * and with the long periods those marks punctuate.
+ * The licence cannot stand in for it. It is English, so `SEMBR002` finds nothing in it,
+ * and of the clause marks the backwards hunt aims at it holds commas and a single `:`.
+ * This is French prose as Wikisource transcribes it, with the ordinary spaces before `;`
+ * and `:` that French typography forbids, and with the long periods those marks
+ * punctuate. The fixture is not edited to produce that spacing.
  *
- * It is also the only fixture where the two halves of the package run **in order**: the
- * rule's fix puts the spacing right, the formatter reflows, and the render holds through
- * both. Neither tool alone leaves this document correct.
+ * It is also the only fixture the rule's fix and the formatter both run on, in that
+ * order: the fix puts the spacing right, the formatter reflows, and the render holds
+ * through both. Neither alone leaves the document clean — the fix leaves every sentence
+ * that ends mid-line, the formatter every ordinary space.
  *
- * The file's provenance sits in its own HTML comment; every test here reads the document
- * without it, because a count that included that prose would not be the document's.
+ * The file's provenance sits in an HTML comment above the title, and every test reads
+ * the document without it. The rules skip an HTML block, so their counts would not move;
+ * the line counts and the `prose` filter would.
  */
 describe('the reference text — the 1791 declaration, reflowed', () => {
   const fixture = readFileSync(new URL('./fixtures/ddfc.fr.md', import.meta.url), 'utf8')
@@ -586,12 +589,12 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   })
 
   /**
-   * **The one line it cannot shorten, and why it is not a defect.** `mask` hides an
-   * emphasis run behind a single private-use character so that no break ever strands a
-   * `*` delimiter, which makes a line that is *entirely* one emphasis span a single
-   * token — unbreakable at any width. The subtitle is such a line, 108 columns, so it
-   * overruns a ceiling of 100 and fits one of 120. `overLong` counts it, which is what
-   * "lines this tool could not shorten" means.
+   * **The one line the formatter cannot shorten.** `mask` hides an emphasis run behind a
+   * placeholder so that no break strands a `*` delimiter. The placeholder holds no space,
+   * so a line that is one emphasis span and its full stop is a single token, unbreakable
+   * at any width. The subtitle is such a line, 108 columns: it overruns a ceiling of 100
+   * and fits one of 120. `overLong` in `cli.mjs` counts it, which is what its "lines this
+   * tool could not shorten" means.
    */
   it('cannot break a line that is one whole emphasis span', () => {
     const over = (width: number) =>
@@ -609,19 +612,21 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
 
   /**
    * The gap the source carries, as a number: 18 ordinary spaces before a `;` or a `:`,
-   * and 5 sentences that end mid-line. The spacing is the transcription's own — this
-   * fixture is not edited to produce it.
+   * and 5 sentences that end mid-line.
    */
-  it('measures the French spacing and the mid-line sentence ends', async () => {
+  it('counts the ordinary spaces and the sentences that end mid-line', async () => {
     expect(await tally(declaration)).toEqual({ SEMBR002: 18, SEMBR003: 5 })
   })
 
   /**
-   * **The two halves in order**, which is the pipeline a French document needs: the fix
+   * **The fix, then the formatter**, which is the order a French document needs. The fix
    * inserts the 18 non-breaking spaces — 4 × U+00A0 before a `:`, 14 × U+202F before a
-   * `;` — and the reflow then breaks on those same marks. What survives is three
-   * column-chosen breaks, `wrap`'s deliberate last resort where a sentence holds no
-   * boundary within reach, which item 6 of the specification permits.
+   * `;` — and the reflow then breaks on those same marks.
+   *
+   * What survives is the breaks `wrap` filled to the width, where a sentence holds no
+   * boundary within reach, which item 6 of the specification permits. `SEMBR005` reports
+   * the 3 that end on a function word. It does not see one more, which ends on `toute`,
+   * a word its list does not hold.
    */
   it('fixes the spacing, then reflows, and the render holds through both', async () => {
     const spacing = await lint({
