@@ -123,9 +123,16 @@ const ATOM =
  *
  * Hence a narrow destination alternative here, with the image form kept whole and placed
  * first: an image's alt text is not prose to the rule either.
+ *
+ * `][key]` goes with it, for the same reason read from the other side: a full reference
+ * states its key in that second bracket, the rule masks it as `reference`, and this view
+ * did not — so the formatter wrote a non-breaking space into a link key, the label stopped
+ * matching its definition, and the file was refused for a render change it had caused
+ * itself. A shortcut `[key]` is not here and cannot be: no regex tells it from bracketed
+ * prose, which is why that one form is still refused rather than reflowed.
  */
 const NOT_TYPOGRAPHY =
-  /(`+)[\s\S]*?\1(?!`)|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[^>\s]*>/g
+  /(`+)[\s\S]*?\1(?!`)|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|\]\[[^\]]*\]|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[^>\s]*>/g
 
 // Placeholder delimiters are private-use characters: a bare index would be
 // indistinguishable from a number, and `12 mois` would restore as whatever atom

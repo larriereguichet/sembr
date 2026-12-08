@@ -35,7 +35,8 @@ const SKIPPED_BLOCKS = ['codeFenced', 'codeIndented', 'htmlFlow', 'table']
 /**
  * Spans masked inside a line that is otherwise prose. `resource` is the
  * `(destination)` half of a link, so link *text* stays visible — it is prose
- * and it is where a sentence can end.
+ * and it is where a sentence can end. Except where that text is also the link's
+ * key, which `linkKeys` reads apart.
  */
 const MASKED_SPANS = [
   'codeText',
@@ -49,6 +50,38 @@ const MASKED_SPANS = [
 
 /** Filler that keeps every offset intact and carries no punctuation. */
 const FILLER = 'x'
+
+/**
+ * The label spans that are a link's **key** rather than its prose.
+ *
+ * A reference link states its key in one of two places. A full `[text][key]` states it
+ * apart, as the `referenceString` inside `reference`, which `MASKED_SPANS` already hides —
+ * so its text is prose like any other. A shortcut `[key]` and a collapsed `[key][]` have
+ * no second bracket to hold it: the label is the key, prose to the reader and an
+ * identifier to the parser at once.
+ *
+ * **A character written there unresolves the link**, and the brackets render as
+ * themselves: `SEMBR002` reported the space inside such a label and offered a `fixInfo`
+ * for it, so `markdownlint --fix` broke the link and exited 0. Masking is the whole fix,
+ * for the report as much as for the repair — a reader told to put a non-breaking space
+ * there would break the link by hand.
+ */
+function linkKeys(tokens) {
+  const keys = []
+  for (const link of filterByTypes(tokens, ['link'])) {
+    const states = link.children.find(
+      (child) => child.type === 'resource' || child.type === 'reference',
+    )
+    // An inline link, or a full reference: the key is elsewhere and already masked.
+    if (states?.type === 'resource') continue
+    if (states?.children.some((child) => child.type === 'referenceString')) continue
+    for (const label of link.children) {
+      if (label.type !== 'label') continue
+      keys.push(...label.children.filter((child) => child.type === 'labelText'))
+    }
+  }
+  return keys
+}
 
 /**
  * The document as prose: one entry per line, `null` where the line is not prose
@@ -65,7 +98,7 @@ function proseLines(params) {
     for (let line = token.startLine; line <= token.endLine; line++) skipped.add(line)
   }
   const lines = params.lines.map((line, index) => (skipped.has(index + 1) ? null : line))
-  for (const token of filterByTypes(tokens, MASKED_SPANS)) {
+  for (const token of [...filterByTypes(tokens, MASKED_SPANS), ...linkKeys(tokens)]) {
     for (let line = token.startLine; line <= token.endLine; line++) {
       const index = line - 1
       const source = lines[index]

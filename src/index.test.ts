@@ -56,6 +56,33 @@ describe('SEMBR002 — non-breaking spaces', () => {
   it('leaves an English line alone', async () => {
     expect(await check('SEMBR002', 'Two rules: one, and another.')).toHaveLength(0)
   })
+
+  /**
+   * A shortcut or collapsed reference's label is the **link key**, not prose: substituting
+   * there stops it matching its definition, the link renders as literal brackets, and
+   * `--fix` had written that silently at exit 0. The report goes with the fix, since a
+   * reader told to put a non-breaking space there would break the link by hand.
+   */
+  it('says nothing inside a reference label that is the link key', async () => {
+    const forms = [
+      'Voir [le texte ; suite] pour la suite.\n\n[le texte ; suite]: https://example.org\n',
+      'Voir [clef ; deux][] ici.\n\n[clef ; deux]: https://example.org\n',
+    ]
+    for (const doc of forms) {
+      expect(await check('SEMBR002', doc)).toHaveLength(0)
+      expect(render(await fix('SEMBR002', doc))).toBe(render(doc))
+    }
+  })
+
+  /**
+   * The control, and the reason the reading is by token and not by bracket: a full
+   * reference states its key separately, so its text is prose like any other.
+   */
+  it('still reports inside a full reference, whose text is not its key', async () => {
+    const doc = 'Voir [le texte ; suite][clef] ici.\n\n[clef]: https://example.org\n'
+    expect(await check('SEMBR002', doc)).toHaveLength(1)
+    expect(render(await fix('SEMBR002', doc))).toBe(render(doc))
+  })
 })
 
 describe('SEMBR003 — one sentence per line', () => {

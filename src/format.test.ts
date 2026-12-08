@@ -563,6 +563,23 @@ describe('format — the French spacing', () => {
     expect(render(out)).toBe(render(source))
   })
 
+  /**
+   * The same claim read from the other side, and the case that broke it. A full reference
+   * states its key in the second bracket, which the rule masks as `reference`; this view
+   * did not, so the formatter wrote a non-breaking space into a link key, the label
+   * stopped matching its definition, and the file was refused — for a render change the
+   * formatter had caused itself, with a message naming neither the link nor the cause.
+   */
+  it("leaves a full reference's key alone, where the rule also does", async () => {
+    const source = [
+      'Voir [le texte][clef ; deux] ici, dans une phrase un peu plus longue.',
+      '',
+      '[clef ; deux]: https://example.org',
+    ].join('\n')
+    const out = await lockstep(source)
+    expect(out).toContain('[clef ; deux]')
+  })
+
   it('leaves a mark inside a link destination alone, where it is not prose', async () => {
     const source = 'Voir [la règle](https://exemple.fr/a?x=1 ; y) pour le détail complet ici.'
     expect(format(source, { width: 100 })).toBe(source)
