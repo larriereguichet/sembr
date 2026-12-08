@@ -10,7 +10,7 @@
  * latest boundary of meaning that fits — a clause end if there is one within
  * reach, plain filling otherwise. Code, tables, headings and link definitions are
  * copied through untouched. `format` returns the reflowed text; `render` gives
- * the document as HTML — `cli.mjs` compares the two and only writes when they
+ * the document as HTML — `cli.ts` compares the two and only writes when they
  * match.
  */
 import { micromark, parse, postprocess, preprocess } from 'micromark'
@@ -690,7 +690,7 @@ export function reflow(
 ): { text: string; prose: Set<number> } {
   // `{ ...DEFAULTS, ...options }` would read an explicit `undefined` as a value: every
   // `rendered(...) > undefined` is false, so the formatter wrapped nothing and reported
-  // nothing — the same silent no-op `cli.mjs`'s `count` guards the flags against, on the
+  // nothing — the same silent no-op `cli.ts`'s `count` guards the flags against, on the
   // package's exported API. A caller writing `format(src, { width: opts.width })` with
   // the option absent got a reflow that did nothing.
   const settings = {

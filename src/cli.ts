@@ -17,8 +17,26 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { columnOf, configuredGeometry } from './config.ts'
+import type { Geometry as ConfiguredGeometry } from './config.ts'
 import { DEFAULTS, overLong, reflow, render } from './format.ts'
+import type { Options } from './format.ts'
 import { STYLES, isStyle, packsSentences } from './styles.ts'
+
+/**
+ * What one directory settles for this run: what the engine is told, plus where the numbers
+ * came from and why the file may be refused.
+ *
+ * **`Options` and not `Settings`**, which is the point: the abbreviations and the spacing
+ * are passed as stated or not at all, because `reflow` reads silence as its own default
+ * and a `false` written here would turn a configuration's silence into a decision. Only
+ * the two numbers this bin always settles are required.
+ */
+type Geometry = Options & {
+  ceiling: number
+  width: number
+  from?: string | undefined
+  refusal?: string | undefined
+}
 
 const USAGE = `sembr-format [options] <file…>
 
@@ -46,7 +64,7 @@ A file is left untouched when the reflow would change the rendered document
  * What counts as a column is `columnOf`'s to say, in the module named after the concept,
  * so the flag and the configuration cannot come to disagree about it.
  */
-function count(name, raw, fallback) {
+function count<T extends number | undefined>(name: string, raw: unknown, fallback: T): number | T {
   if (raw === undefined) return fallback
   const value = columnOf(Number(raw))
   if (value === undefined) {
@@ -73,7 +91,7 @@ function parse() {
       allowPositionals: true,
     })
   } catch (error) {
-    console.error(`sembr-format: ${error.message}\n\n${USAGE}`)
+    console.error(`sembr-format: ${(error as Error).message}\n\n${USAGE}`)
     process.exit(2)
   }
 }
@@ -131,19 +149,20 @@ boundary could ever carry a break. Lower it, or raise the width.`,
  * — the drift this reading exists to prevent, in the one layout where the two disagree.
  * Cached by directory, since a batch is usually one.
  */
-const cache = new Map()
-async function geometryFor(file) {
+const cache = new Map<string, Geometry>()
+async function geometryFor(file: string): Promise<Geometry> {
   const dir = dirname(resolve(file))
-  if (!cache.has(dir)) {
-    cache.set(dir, geometryIn(await configuredGeometry(dir)))
+  let geometry = cache.get(dir)
+  if (geometry === undefined) {
+    geometry = geometryIn(await configuredGeometry(dir))
+    cache.set(dir, geometry)
     // **Warned on the miss, because the warning qualifies a geometry and not a file.**
     // Per file it printed four times over four files, and would print forty-two over the
     // `xargs -0 sembr-format` batch this tool is built for, drowning the per-file report
     // it exists to qualify. A refusal is the other way round — thrown below, once per
     // file, because each file is then skipped and named.
-    warnIfNarrow(cache.get(dir))
+    warnIfNarrow(geometry)
   }
-  const geometry = cache.get(dir)
   // Thrown, not returned: the loop's own `catch` already prints `file: message` and counts
   // the file as skipped, so a second return shape made every caller test `.error` first
   // for byte-identical behaviour — and left this path, the only one a configuration can
@@ -157,7 +176,7 @@ async function geometryFor(file) {
  * carried rather than thrown: it is settled once per directory and reported once per file,
  * so the two cannot be the same statement.
  */
-function geometryIn(settled) {
+function geometryIn(settled: ConfiguredGeometry | undefined): Geometry {
   const configured = asked.ceiling === undefined ? settled?.ceiling : undefined
   const ceiling = asked.ceiling ?? configured ?? DEFAULTS.width
   const width = asked.width ?? ceiling
@@ -171,7 +190,7 @@ function geometryIn(settled) {
   // **Each reading carries its own, because a configuration may state a doctrine and no
   // column, or the reverse.** Derived from the column, the style's refusal dropped the
   // file name in exactly the case where the reader has no other way to find it.
-  const from = configured === undefined ? undefined : settled.from
+  const from = configured === undefined ? undefined : settled?.from
   const styleFrom =
     asked.style === undefined && settled?.style !== undefined ? settled.from : undefined
   return {
@@ -194,7 +213,7 @@ function geometryIn(settled) {
 }
 
 /** ` (from <file>)`, or nothing when the value was typed rather than read. */
-const said = (from) => (from === undefined ? '' : ` (from ${from})`)
+const said = (from: string | undefined) => (from === undefined ? '' : ` (from ${from})`)
 
 /**
  * Why this geometry cannot be used, if it cannot.
@@ -211,7 +230,19 @@ const said = (from) => (from === undefined ? '' : ` (from ${from})`)
  * and every break is the column's — silently, from a formatter whose whole purpose is the
  * opposite.
  */
-function refusalOf({ style, width, from, styleFrom, unreadable }) {
+function refusalOf({
+  style,
+  width,
+  from,
+  styleFrom,
+  unreadable,
+}: {
+  style: string | false
+  width: number
+  from: string | undefined
+  styleFrom: string | undefined
+  unreadable: string | undefined
+}): string | undefined {
   // The column and the doctrine are the only two things a configuration states that have
   // no safe default, so a caller who typed both has left nothing for the file to settle:
   // refusing then would be a refusal with no subject.
@@ -239,7 +270,11 @@ function refusalOf({ style, width, from, styleFrom, unreadable }) {
  * above the width is also more than half of it — and a warning about a geometry nothing
  * will use only buries the refusal.
  */
-function warnIfNarrow({ width, from, refusal }) {
+function warnIfNarrow({
+  width,
+  from,
+  refusal,
+}: { width: number; from?: string | undefined; refusal?: string | undefined }): void {
   if (refusal !== undefined || asked.minLine * 2 <= width) return
   console.error(
     `sembr-format: warning — --min-line ${asked.minLine} against a width of ${width}${said(from)} leaves ${width - asked.minLine} columns to hunt for a boundary in.`,
@@ -268,7 +303,7 @@ for (const file of files) {
         `${overLong(formatted, prose, geometry.ceiling)} over ${geometry.ceiling}`,
     )
   } catch (error) {
-    console.error(`${file}: ${error.message}`)
+    console.error(`${file}: ${(error as Error).message}`)
     skipped++
   }
 }

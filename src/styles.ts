@@ -32,7 +32,7 @@ export const isStyle = (value: unknown): value is Style =>
 /**
  * The geometric permission a doctrine grants: whether two whole sentences may share a line.
  *
- * Here and not at the call site for the reason this module exists. `cli.mjs` translates the
+ * Here and not at the call site for the reason this module exists. `cli.ts` translates the
  * doctrine into this one boolean — the engine takes the permission, so the vocabulary stops
  * at the bin — and the golden harness has to translate it the same way or it measures a
  * geometry the shipped tool would never produce. Two copies of a one-line mapping is how

@@ -11,7 +11,7 @@
  * rejects on the first unreadable path, so nothing is printed for the readable ones;
  * a shell glob that matched a directory takes the whole run with it.
  *
- * A thin bin around `report`, the way `cli.mjs` is one around `format`.
+ * A thin bin around `report`, the way `cli.ts` is one around `format`.
  */
 const USAGE = 'sembr-report file… — how many times each rule would fire, per file'
 
@@ -43,7 +43,7 @@ const found = await report(files).catch((error) => {
   process.exit(1)
 })
 
-const rules = (counts) =>
+const rules = (counts: Record<string, number>) =>
   Object.entries(counts)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([rule, n]) => `${rule} ${n}`)

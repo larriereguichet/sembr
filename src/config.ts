@@ -164,7 +164,7 @@ export const styleOf = (config: RuleConfig | undefined): string | false | undefi
     // that had turned the doctrine off still had its tree rewritten under the default one
     // — by the tool that writes, exit 0 — while `SEMBR002: false` was honoured two lines
     // down. There is nothing to fall back to here: a default doctrine is one of the two
-    // this rule names, and a configuration saying `false` named neither, so `cli.mjs`
+    // this rule names, and a configuration saying `false` named neither, so `cli.ts`
     // refuses the file.
     if (entry === false) return false
     const style = (entry as { style?: unknown } | null)?.style
@@ -178,7 +178,7 @@ export const styleOf = (config: RuleConfig | undefined): string | false | undefi
  *
  * What counts as such a list is `stringList`'s to say, in the module that consumes it, so
  * this reading and the rule's cannot come to disagree about it — the same split as
- * `columnOf`, which `cli.mjs` reuses to validate a flag.
+ * `columnOf`, which `cli.ts` reuses to validate a flag.
  */
 export const abbreviationsOf = (config: RuleConfig | undefined): string[] | undefined =>
   lastStated(config, SEMBR003, (entry) =>
@@ -200,7 +200,7 @@ export const spacingOf = (config: RuleConfig | undefined): false | undefined =>
 /**
  * `markdownlint`'s own `readConfig`, with markdownlint-cli2's parsers — which is what
  * reads the JSONC and YAML forms. Both imported lazily and once, and both optional:
- * `report-cli.mjs` documents the same pnpm strictness for `markdownlint`, and a consumer
+ * `report-cli.ts` documents the same pnpm strictness for `markdownlint`, and a consumer
  * who installed this package without them must still be able to format.
  *
  * **Resolved separately, because one missing must not cost the other.** Under a single
@@ -370,7 +370,7 @@ export async function configuredRules(startDir: string): Promise<Settled | undef
  * configuration up the tree settled the question.
  *
  * **One walk and one function because this is the seam that ships.** It was two —
- * `configuredCeiling` for the column, with `cli.mjs` composing `configuredRules` plus
+ * `configuredCeiling` for the column, with `cli.ts` composing `configuredRules` plus
  * `ceilingOf` plus `styleOf` by hand — and so the twenty cases pinning JSONC and YAML
  * reading, family precedence, `extends` and the repository-root bound all exercised a
  * function no bin called, while `styleOf` had no unit test at all. The tested seam and the

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanupSandboxes, sandbox } from './fixtures/sandbox.ts'
 
-const CLI = new URL('./cli.mjs', import.meta.url).pathname
+const CLI = new URL('./cli.ts', import.meta.url).pathname
 
 /**
  * The bin, run as a bin. Every case here is about argv and exit status, which is the
