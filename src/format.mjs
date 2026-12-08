@@ -102,15 +102,22 @@ export const DEFAULTS = {
  * reads `[!NOTE]` as ordinary paragraph text and the render check cannot see the
  * damage — so a paragraph carrying one is copied through untouched.
  */
-const ALERT = /^\s*>?\s*\[!\w+\]\s*$/
+const ALERT = /^\s*(?:>\s*)*\[!\w+\]\s*$/
 /**
  * A code span (a backtick run closed by the next run of the same length: ``a `b`
  * c`` is one atom, not three), a link or image, or inline HTML. The comment, PI
- * and declaration forms come before the bare-tag form, which stops at the first
- * space and would cut `<!-- prettier-ignore -->` at its internal `!`.
+ * and declaration forms come before the bare-tag form, which would otherwise cut
+ * `<!-- prettier-ignore -->` at its internal `!`.
+ *
+ * **A tag runs to its `>`, attributes and all.** It stopped at the first space, so
+ * `<span data-x="a : b">` was masked only as far as its name: a break could fall inside
+ * the value, and the typography reading could write into it. What keeps the form from
+ * swallowing a clause is the character after `<`, which a tag opens with and `a < b` does
+ * not — and which `render` would never have told us about, since it collapses the
+ * whitespace that a value's literal meaning depends on.
  */
 const ATOM =
-  /(`+)[\s\S]*?\1(?!`)|!?\[[^\]]*\]\([^)]*\)|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[^>\s]*>/g
+  /(`+)[\s\S]*?\1(?!`)|!?\[[^\]]*\]\([^)]*\)|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[a-zA-Z/][^>]*>/g
 
 /**
  * What the typography reading must not see, which is **not** `ATOM`.
@@ -130,9 +137,13 @@ const ATOM =
  * matching its definition, and the file was refused for a render change it had caused
  * itself. A shortcut `[key]` is not here and cannot be: no regex tells it from bracketed
  * prose, which is why that one form is still refused rather than reflowed.
+ *
+ * The tag form runs to its `>` for the reason `ATOM` states, and here the stakes are
+ * higher: `SEMBR002` masks `htmlText` whole and reports nothing inside a tag, so the two
+ * readings agree only once an attribute value is hidden from this one as well.
  */
 const NOT_TYPOGRAPHY =
-  /(`+)[\s\S]*?\1(?!`)|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|\]\[[^\]]*\]|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[^>\s]*>/g
+  /(`+)[\s\S]*?\1(?!`)|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|\]\[[^\]]*\]|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[a-zA-Z/][^>]*>/g
 
 // Placeholder delimiters are private-use characters: a bare index would be
 // indistinguishable from a number, and `12 mois` would restore as whatever atom

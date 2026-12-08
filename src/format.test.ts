@@ -184,6 +184,17 @@ describe('format — reflow to semantic line breaks', () => {
     expect(out).toMatch(/ici\.\n> Et/)
   })
 
+  /**
+   * The marker guard allowed one `>`, so a nested alert was not recognised and its marker
+   * was joined to the body — destroying the alert. micromark implements no alert
+   * extension, so it reads the marker as ordinary text and the render check sees nothing:
+   * this is the one damage that guard exists to prevent, and the file was written.
+   */
+  it('keeps a nested alert marker alone on its line', async () => {
+    const out = await lockstep('> > [!NOTE]\n> > Du texte dans une note imbriquée. Et la suite.')
+    expect(out).toContain('> > [!NOTE]\n> > ')
+  })
+
   it('reflows around a hard line break instead of skipping the block', async () => {
     const out = await lockstep('Une phrase. Une deuxième phrase distincte.  \nLa suite reste ici.')
     expect(out).toContain('  \n')
@@ -582,6 +593,27 @@ describe('format — the French spacing', () => {
 
   it('leaves a mark inside a link destination alone, where it is not prose', async () => {
     const source = 'Voir [la règle](https://exemple.fr/a?x=1 ; y) pour le détail complet ici.'
+    expect(format(source, { width: 100 })).toBe(source)
+  })
+
+  /**
+   * **An attribute value is not prose, and the render check cannot say so.** The tag
+   * alternative stopped at the first space, so a tag carrying an attribute was masked only
+   * as far as its name: the substitution reached inside the value, `SEMBR002` reported
+   * nothing there — it masks `htmlText` whole — and `render` collapses runs of `\s`, so the
+   * file was *written*. An `id`, an `href` or a `data-*` read by a selector is a literal.
+   */
+  it('leaves a mark inside an inline HTML attribute alone', () => {
+    const source = 'Un <span data-x="a : b">texte</span> ici, dans une phrase un peu plus longue.'
+    expect(format(source, { width: 100 })).toBe(source)
+  })
+
+  /**
+   * The control for the character class the fix rests on: a `<` that opens no tag is
+   * prose, and masking from it to the next `>` would swallow a clause.
+   */
+  it('reads a bare comparison as the prose it is', () => {
+    const source = 'Si a < b and c > d alors la suite de la phrase continue encore un peu ici.'
     expect(format(source, { width: 100 })).toBe(source)
   })
 
