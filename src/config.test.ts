@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf, styleOf } from './config.mjs'
 import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox'
@@ -337,6 +337,29 @@ describe('configuredGeometry — what the repository states', () => {
 
   it.each([[true], [{}], [undefined]])('says nothing about the doctrine for %p', (value) => {
     expect(styleOf({ SEMBR003: value })).toBeUndefined()
+  })
+
+  /**
+   * **Only the authoritative reader's failure is evidence.** `markdownlint` is an optional
+   * peer; without it the reader falls back to `JSON.parse`, which reads `.json` and
+   * nothing else — so a `.jsonc` carrying a comment, the shape this package's own README
+   * prescribes, fails to parse for a reason that says nothing about the file. Refusing on
+   * it refused *every* file in such a repository, which is the opposite of the fallback's
+   * purpose: a consumer who installed this package alone must still be able to format.
+   */
+  it('does not call a configuration unreadable when only the optional peer could read it', async () => {
+    vi.resetModules()
+    vi.doMock('markdownlint/promise', () => {
+      throw new Error('ERR_MODULE_NOT_FOUND')
+    })
+    const degraded = await import('./config.mjs')
+    const dir = sandbox({
+      ...GIT,
+      '.markdownlint-cli2.jsonc': '{\n  // a comment\n  "config": { "MD013": 60 }\n}\n',
+    })
+    expect((await degraded.configuredGeometry(dir))?.unreadable).toBeUndefined()
+    vi.doUnmock('markdownlint/promise')
+    vi.resetModules()
   })
 
   it('answers nothing when no configuration states a column', async () => {

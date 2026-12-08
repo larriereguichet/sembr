@@ -212,7 +212,10 @@ const said = (from) => (from === undefined ? '' : ` (from ${from})`)
  * opposite.
  */
 function refusalOf({ style, width, from, styleFrom, unreadable }) {
-  if (unreadable !== undefined) {
+  // The column and the doctrine are the only two things a configuration states that have
+  // no safe default, so a caller who typed both has left nothing for the file to settle:
+  // refusing then would be a refusal with no subject.
+  if (unreadable !== undefined && (asked.ceiling === undefined || asked.style === undefined)) {
     return `${unreadable} cannot be parsed, so nothing settles the column or the doctrine`
   }
   // Before `isStyle`, which would report it as a style named "false": the configuration

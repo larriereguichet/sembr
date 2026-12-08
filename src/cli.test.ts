@@ -259,6 +259,18 @@ describe('sembr-format — the command', () => {
   })
 
   /**
+   * And the flags are the way past it. The column and the doctrine are the only two things
+   * a configuration states that have no safe default, so a caller who typed both has left
+   * nothing for the file to settle — refusing then would be a refusal with no subject.
+   */
+  it('lets the flags replace a configuration it cannot parse', () => {
+    const dir = tree({ 'a.md': DOC, '.markdownlint.json': '{ "MD013": {"line_length": 60},,,\n' })
+    const { status } = run(['--ceiling', '40', '--style', 'one-sentence-per-line', 'a.md'], dir)
+    expect(status).toBe(0)
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).not.toBe(DOC)
+  })
+
+  /**
    * The abbreviations travel the same road as the doctrine, and this is the only test
    * that proves the whole road: configuration file, reader, geometry, `sentencesOf`. The
    * unit tests either side of it would both pass with the bin wired to nothing.

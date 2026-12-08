@@ -180,10 +180,17 @@ async function configReader() {
   const md = await import('markdownlint/promise').then((m) => m, absent)
   reader = md
     ? {
+        // **Only this reader's failure is evidence about the file.** It is markdownlint's
+        // own, so a file it cannot parse is a file markdownlint would refuse to run with.
+        authoritative: true,
         text: (path) => md.readConfig(path, parsers),
         extend: (config, from) => md.extendConfig(config, from, parsers, fs),
       }
     : {
+        // The fallback reads `.json` and nothing else, so its failure on a `.jsonc` or a
+        // YAML form says nothing — and `configuredRules` must not refuse on it, or a
+        // consumer who installed this package alone cannot format at all.
+        authoritative: false,
         text: (path) => JSON.parse(readFileSync(path, 'utf8')),
         extend: (config) => config,
       }
@@ -285,6 +292,12 @@ export async function configuredRules(startDir) {
         // explains has to stay one line per file. `markdownlint` is what reports a broken
         // configuration properly; this says only what this tool could not read out of it.
         console.error(`sembr-format: cannot read ${found.path}: ${found.error.message}`)
+        // **A refusal needs the authoritative reader.** Without the optional `markdownlint`
+        // peer the fallback is `JSON.parse`, so a `.jsonc` with a comment — the shape this
+        // package's README prescribes — fails for a reason about the reader and not the
+        // file, and refusing on it refused every file in such a repository. Warn and let
+        // the defaults stand, which is what the fallback is for.
+        if (!(await configReader()).authoritative) return undefined
         return { unreadable: found.path }
       }
       return { config: found.config, from: found.path }
