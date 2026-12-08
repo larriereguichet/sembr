@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { check, enforcing, fix, tally } from './fixtures/rules.ts'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { DEFAULTS, format, render } from './format.mjs'
+import { DEFAULTS, format, render } from './format.ts'
 
 /** The package default, and the ceiling a 120-column repository sets. */
 const CEILINGS = [100, 120]

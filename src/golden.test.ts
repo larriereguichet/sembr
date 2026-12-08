@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { enforcing } from './fixtures/rules.ts'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { overLong, reflow, render } from './format.mjs'
+import { overLong, reflow, render } from './format.ts'
 import { STYLES, packsSentences } from './styles.ts'
 
 /**

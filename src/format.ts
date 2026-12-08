@@ -24,6 +24,7 @@ import {
   midLineEnds,
   sentencesOf,
 } from './sentences.ts'
+import type { Sentence, Span } from './sentences.ts'
 import { spaced } from './spacing.ts'
 
 /**
@@ -88,12 +89,44 @@ import { spaced } from './spacing.ts'
  * every candidate was one the rule would flag, or none left a remainder worth having.
  * That is the one case the caller's limit is exceeded, and what `sembr-format` reports.
  */
-export const DEFAULTS = {
+export const DEFAULTS: Settings = {
   width: 100,
   minLine: 30,
   packSentences: false,
   abbreviations: [],
   spacing: true,
+}
+
+/**
+ * Everything the engine needs, settled: no field is optional here, `reflow` having
+ * already read each one past an explicit `undefined`.
+ */
+export type Settings = {
+  width: number
+  minLine: number
+  packSentences: boolean
+  abbreviations: readonly string[]
+  spacing: boolean
+}
+
+/** What a caller may state, which is any part of it. */
+export type Options = Partial<Settings>
+
+/**
+ * **The masking, which is two readings of one text and not one.**
+ *
+ * `restore` gives back any atom or molecule, for anyone measuring or emitting — masked
+ * length is not rendered length, so everything that measures goes through it.
+ * `pieces` breaks a molecule into its parts, and belongs to the geometry layer alone:
+ * the sentence splitter reads the masked text, where a molecule is one atom.
+ *
+ * This pair is the type a dialect publishes. A masking that answered only `restore`
+ * would make every caller guess which spans it may split, and a masking that took the
+ * width would put a layout number inside the splitter's view of the document.
+ */
+export type Masked = {
+  restore: (text: string) => string
+  pieces: (token: string) => string[] | undefined
 }
 
 /**
@@ -183,10 +216,10 @@ const PLACEHOLDER = new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g')
  * spaces safe: a code span or a link inside it is one placeholder and carries no space of
  * its own. The fixpoint below unwinds both levels.
  */
-function mask(text) {
-  const kept = []
-  const molecules = new Set()
-  const hide = (span) => `${OPEN}${kept.push(span) - 1}${CLOSE}`
+function mask(text: string): { masked: string; view: Masked } {
+  const kept: string[] = []
+  const molecules = new Set<number>()
+  const hide = (span: string) => `${OPEN}${kept.push(span) - 1}${CLOSE}`
   let masked = ''
   let cursor = 0
   for (const [start, end] of emphasisSpans(text).sort((a, b) => a[0] - b[0])) {
@@ -201,9 +234,9 @@ function mask(text) {
   // `[**gras**](url)` holds the emphasis placeholder inside it and one pass would
   // leave that inner placeholder in the output. Expand until nothing changes —
   // source never carries a private-use char, so a no-op pass is the end.
-  const restore = (t) => {
+  const restore = (t: string): string => {
     let text = t
-    let previous
+    let previous: string
     do {
       previous = text
       text = text.replace(PLACEHOLDER, (_, i) => kept[Number(i)])
@@ -229,7 +262,7 @@ function mask(text) {
    * two spaces left a trailing space the formatter had introduced, three left two — a hard
    * break, so the render moved and the file was refused where before it reflowed.
    */
-  const pieces = (token) => {
+  const pieces = (token: string): string[] | undefined => {
     const found = [...token.matchAll(PLACEHOLDER)]
     if (found.length !== 1) return undefined
     const [match] = found
@@ -275,9 +308,9 @@ const BLOCK_MARKER = /^(?:[-+*]|=+|>+|#{1,6}|\d{1,9}[.)]|`{3,}|~{3,})$/
  * can never land against one. The orphan and block-marker gluing then runs over the pieces
  * like any other word: a `;` inside a span is reattached to the word before it.
  */
-function tokenize(text, view, tooLong = () => false) {
-  const tokens = []
-  const push = (token) => {
+function tokenize(text: string, view: Masked, tooLong: (span: string) => boolean = () => false) {
+  const tokens: string[] = []
+  const push = (token: string) => {
     if (tokens.length > 0 && (ORPHAN_LEAD.test(token) || BLOCK_MARKER.test(token))) {
       tokens[tokens.length - 1] += ` ${token}`
     } else {
@@ -299,7 +332,7 @@ function tokenize(text, view, tooLong = () => false) {
  * `#` needs the space (a lookahead). A number is glued by BLOCK_MARKER instead —
  * `1\.` would read as its own sentence to SEMBR003.
  */
-function escapeLead(body) {
+function escapeLead(body: string): string {
   return body.replace(/^>+/, '\\$&').replace(/^([-+*]|#{1,6})(?=\s|$)/, '\\$1')
 }
 
@@ -328,7 +361,7 @@ const CODE_SPAN = /(`+)[\s\S]*?\1(?!`)/g
  * bail-out fire on each one and emit the whole group unbroken — a 98-column line under a
  * width of 60. Deferring to a rule that stands aside is deferring to nothing.
  */
-function ruleFlags(line, { packSentences: packing, abbreviations }) {
+function ruleFlags(line: string, { packSentences: packing, abbreviations }: Settings): boolean {
   const masked = line.replace(CODE_SPAN, (span) => 'x'.repeat(span.length))
   const prefix = LEAD.exec(masked)?.[0].length ?? 0
   if (ORPHAN_PUNCTUATION.includes(masked[prefix])) return true // SEMBR001
@@ -337,10 +370,14 @@ function ruleFlags(line, { packSentences: packing, abbreviations }) {
 }
 
 /** The rendered length of a run of tokens behind `prefix`. */
-const rendered = (prefix, tokens) => `${prefix}${tokens.join(' ')}`.length
+const rendered = (prefix: string, tokens: readonly string[]) =>
+  `${prefix}${tokens.join(' ')}`.length
 
 /** No constraint on a side of a cut: any length, no prefix of its own. */
-const ANY = { prefix: '', min: 0, max: Number.POSITIVE_INFINITY }
+/** One side of a cut: the prefix it is rendered behind, and the columns it must stay within. */
+type Side = { prefix: string; min: number; max: number }
+
+const ANY: Side = { prefix: '', min: 0, max: Number.POSITIVE_INFINITY }
 
 /**
  * The latest place to cut `tokens` so that **both sides** are acceptable, or
@@ -359,7 +396,10 @@ const ANY = { prefix: '', min: 0, max: Number.POSITIVE_INFINITY }
  * one, the repair's last resort, where there is no boundary to be had and the only
  * remaining choice is between two breaks the column picked.
  */
-function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
+function latestCut(
+  tokens: string[],
+  { head, tail = ANY, onBoundary = true }: { head: Side; tail?: Side; onBoundary?: boolean },
+): number {
   for (let i = tokens.length - 1; i > 0; i--) {
     const left = rendered(head.prefix, tokens.slice(0, i))
     if (left < head.min) break
@@ -382,7 +422,13 @@ function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
  * before with a space — so splitting a finished line back on spaces would un-glue it
  * and could open the next line on a `».`.
  */
-function wrap(text, firstPrefix, contPrefix, view, settings) {
+function wrap(
+  text: string,
+  firstPrefix: string,
+  contPrefix: string,
+  view: Masked,
+  settings: Settings,
+): string[] {
   const { width, minLine } = settings
   // A span that cannot fit behind the continuation prefix cannot fit any line this wrap
   // produces, so that is the question `tokenize` is given. Measured behind the prefix and
@@ -390,9 +436,9 @@ function wrap(text, firstPrefix, contPrefix, view, settings) {
   // one and stayed whole when the mechanism could have broken it.
   const tokens = tokenize(text, view, (span) => contPrefix.length + span.length > width)
   /** A run's index decides its prefix, and that is the only thing that decides it. */
-  const prefixAt = (i) => (i === 0 ? firstPrefix : contPrefix)
-  const runs = []
-  let current = []
+  const prefixAt = (i: number) => (i === 0 ? firstPrefix : contPrefix)
+  const runs: string[][] = []
+  let current: string[] = []
   for (const token of tokens) {
     if (current.length > 0 && rendered(prefixAt(runs.length), [...current, token]) > width) {
       const cut = latestCut(current, {
@@ -488,12 +534,18 @@ function wrap(text, firstPrefix, contPrefix, view, settings) {
  * asked of `wrap`, not predicted, because `wrap` is what will produce it; and only when
  * the whole group no longer fits one line, which is the common case and the cheap test.
  */
-function packSentences(nodes, firstPrefix, contPrefix, view, settings) {
+function packSentences(
+  nodes: Sentence[],
+  firstPrefix: string,
+  contPrefix: string,
+  view: Masked,
+  settings: Settings,
+): string[] {
   const raws = nodes.map((node) => node.raw.trim()).filter((raw) => raw !== '')
-  const groups = []
+  const groups: string[] = []
   for (const raw of raws) {
     const prefix = groups.length > 1 ? contPrefix : firstPrefix
-    const open = groups[groups.length - 1]
+    const open: string | undefined = groups[groups.length - 1]
     if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, view, settings)) {
       groups[groups.length - 1] = `${open} ${raw}`
     } else {
@@ -512,7 +564,14 @@ function packSentences(nodes, firstPrefix, contPrefix, view, settings) {
  * came out 124 columns wide. `wrap` restores before measuring too; this has to agree with
  * it or the packing undoes the ceiling.
  */
-function fitsAfter(open, raw, prefix, contPrefix, view, settings) {
+function fitsAfter(
+  open: string,
+  raw: string,
+  prefix: string,
+  contPrefix: string,
+  view: Masked,
+  settings: Settings,
+): boolean {
   if (view.restore(`${prefix}${open} ${raw}`).length <= settings.width) return true
   const lines = wrap(open, prefix, contPrefix, view, settings)
   const tail = lines[lines.length - 1]
@@ -530,11 +589,11 @@ function fitsAfter(open, raw, prefix, contPrefix, view, settings) {
  * stitched every seam the rule would re-split on (abbreviations, emphasis spans,
  * closing delimiters), so each node is one line, wrapped where it is too long.
  */
-function emit(block, settings) {
+function emit(block: string[], settings: Settings): string[] {
   const [lead = '', quote = '', bullet = ''] = LEAD.exec(block[0]) ?? []
   const cont = quote + ' '.repeat(bullet.length)
-  const out = []
-  let run = []
+  const out: string[] = []
+  let run: string[] = []
   const flush = () => {
     if (run.length === 0) return
     // **One decision, one place.** Whether a run opens on the block's marker or on the
@@ -599,13 +658,13 @@ function emit(block, settings) {
  * renderer's and cannot drift from it. A hard break or an alert inside a
  * paragraph is a forced break `emit` keeps, not a reason to skip the block.
  */
-function paragraphs(text) {
+function paragraphs(text: string): Span[] {
   const events = postprocess(
     parse({ extensions: [gfm()] })
       .document()
       .write(preprocess()(text, undefined, true)),
   )
-  const ranges = []
+  const ranges: Span[] = []
   for (const [kind, token] of events) {
     if (kind === 'enter' && token.type === 'paragraph') {
       ranges.push([token.start.line, token.end.line])
@@ -625,7 +684,10 @@ function paragraphs(text) {
  * model this function had already walked. Measured over 46 files: 585 ms of a 5.0 s pass,
  * and removing it took the pass to 4.5 s.
  */
-export function reflow(source, options = {}) {
+export function reflow(
+  source: string,
+  options: Options = {},
+): { text: string; prose: Set<number> } {
   // `{ ...DEFAULTS, ...options }` would read an explicit `undefined` as a value: every
   // `rendered(...) > undefined` is false, so the formatter wrapped nothing and reported
   // nothing — the same silent no-op `cli.mjs`'s `count` guards the flags against, on the
@@ -648,7 +710,7 @@ export function reflow(source, options = {}) {
   const lf = (source.match(/(?<!\r)\n/g) ?? []).length
   const eol = crlf > 0 && crlf >= cr && crlf >= lf ? '\r\n' : cr > lf && cr > 0 ? '\r' : '\n'
   const out = []
-  const prose = new Set()
+  const prose = new Set<number>()
   let start = 0
   // YAML front matter (micromark has no front-matter extension wired here): a
   // `---` on line 1 whose next line opens a YAML key, to its closing `---` or the
@@ -684,7 +746,7 @@ export function reflow(source, options = {}) {
 }
 
 /** The reflowed text. `reflow` also says which of its lines were prose. */
-export const format = (source, options) => reflow(source, options).text
+export const format = (source: string, options?: Options): string => reflow(source, options).text
 
 /**
  * How many lines of `text` are longer than `ceiling` and are a reflow's business — which
@@ -711,12 +773,12 @@ export const format = (source, options) => reflow(source, options).text
  * `headings: false`. So read the number as "lines this tool could not shorten", and
  * `markdownlint` as the one that decides whether they fail.
  */
-export const overLong = (text, prose, ceiling) =>
+export const overLong = (text: string, prose: Set<number>, ceiling: number): number =>
   text.split(/\r\n|\r|\n/).filter((line, index) => prose.has(index + 1) && line.length > ceiling)
     .length
 
 /** The document as the reader sees it: insignificant whitespace collapsed. */
-export const render = (markdown) =>
+export const render = (markdown: string): string =>
   micromark(markdown, { extensions: [gfm()], htmlExtensions: [gfmHtml()] })
     .split(/(<pre[\s\S]*?<\/pre>)/)
     .map((part, index) => (index % 2 === 1 ? part : part.replace(/\s+/g, ' ')))

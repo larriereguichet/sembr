@@ -304,7 +304,7 @@ const splitInlineSpan = {
  * `sembr-report` exists to count every rule the package has, including the ones a
  * configuration disables, and this is the number that repository had no way to see.
  *
- * It cannot be a gate, and the reason is in `format.mjs`: `wrap`'s last resort emits a
+ * It cannot be a gate, and the reason is in `format.ts`: `wrap`'s last resort emits a
  * column-chosen break on purpose, when a sentence holds no internal punctuation and the
  * ceiling is in the way — which item 6 of the spec permits. So a conforming formatter
  * produces a few of these, and a repository that turned this on as an error would be

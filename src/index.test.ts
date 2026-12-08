@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs'
 import { applyFixes } from 'markdownlint'
 import { describe, expect, it } from 'vitest'
 import { check, enforcing, fix } from './fixtures/rules.ts'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { render } from './format.mjs'
+import { render } from './format.ts'
 
 const NBSP = ' '
 const THIN_NBSP = ' '
