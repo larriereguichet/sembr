@@ -44,10 +44,15 @@ import { STYLES, packsSentences } from './styles.mjs'
  * The frozen corpus: fixtures, never a live file, for the reason `structure.md` states.
  *
  * The four reference texts, plus two under `harness/` — **outside the glob the README
- * documents**, which is `src/fixtures/*.md` and does not descend. `structure.md` is a copy
- * of that README and `short.md` is prose invented for one geometric property; counted as
- * evidence they would dilute the figure the README publishes, which is about prose that was
- * found rather than written for the test.
+ * documents**, which is `src/fixtures/*.md` and does not descend. Both are invented
+ * apparatus: `short.md` for short adjacent sentences, `structure.md` for the furniture
+ * prose alone has none of. Counted as evidence they would dilute the figure the README
+ * publishes, which is about prose that was found rather than written for the test.
+ *
+ * `structure.md` was a frozen copy of that README for a week, and that was wrong twice
+ * over: a golden over a copy of a live document drifts from it in silence, and the copy
+ * cost 519 lines to carry what ninety say. Written on purpose, it also *keeps* the residue
+ * the harness counts, where a copy would have taken those lines with it.
  */
 const CORPUS = [
   'corpus.md',
@@ -89,14 +94,15 @@ const RUNS = [
  * Prose lines the formatter left over the width — measured 2026-12-08, and the number this
  * corpus exists to drive down.
  *
- * Every one of them is a single unbreakable token, in one of two kinds: **four** are an
- * emphasis span, which `mask` hides whole and which the next piece of work makes breakable
- * at its internal spaces — `ddfc.fr.md`'s subtitle and three of `structure.md`'s six; the
- * other **three** are a long `[text](url)`, an atom on purpose and not that work's business.
+ * **Six distinct lines**, each a single unbreakable token in one of two kinds: **four** are
+ * an emphasis span, which `mask` hides whole and which the next piece of work makes
+ * breakable at its internal spaces — `ddfc.fr.md`'s subtitle and three `structure.md`
+ * carries for that purpose; the other **two** are a long `[text](url)`, an atom on purpose
+ * and not that work's business. So the number to beat is six, and the floor is two.
  *
- * Only the runs that leave one are listed. Eighteen of the twenty-four are clean, and
- * writing their zeroes out buried the other six under the shape of a full grid. Six runs
- * for seven lines, because the same span overruns under every doctrine: packing cannot
+ * Only the runs that leave one are listed. Sixteen of the twenty-four are clean, and
+ * writing their zeroes out buried the other eight under the shape of a full grid. Eight
+ * runs for six lines, because the same span overruns under either doctrine: packing cannot
  * shorten a line, it only decides whether two sentences share one.
  */
 const RESIDUE: Record<string, number> = {
@@ -104,8 +110,10 @@ const RESIDUE: Record<string, number> = {
   'ddfc.fr.md.100-semantic-breaks-only': 1,
   'ddfc.fr.md.60-one-sentence-per-line': 1,
   'ddfc.fr.md.60-semantic-breaks-only': 1,
-  'structure.md.60-one-sentence-per-line': 6,
-  'structure.md.60-semantic-breaks-only': 6,
+  'structure.md.100-one-sentence-per-line': 1,
+  'structure.md.100-semantic-breaks-only': 1,
+  'structure.md.60-one-sentence-per-line': 5,
+  'structure.md.60-semantic-breaks-only': 5,
 }
 
 /** A golden is named for its fixture alone, the corpus holding one directory of paths. */
