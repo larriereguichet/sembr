@@ -124,7 +124,16 @@ export const ceilingOf = (config) => lastStated(config, MD013, (e) => columnOf(e
  * formatter reads `MD013.line_length` from that same configuration for the same reason.
  */
 export const styleOf = (config) =>
-  lastStated(config, SEMBR003, (e) => (typeof e?.style === 'string' ? e.style : undefined))
+  lastStated(config, SEMBR003, (entry) => {
+    // **`false` read as such, never as silence.** It was read as silence, so a repository
+    // that had turned the doctrine off still had its tree rewritten under the default one
+    // — by the tool that writes, exit 0 — while `SEMBR002: false` was honoured two lines
+    // down. There is nothing to fall back to here: a default doctrine is one of the two
+    // this rule names, and a configuration saying `false` named neither, so `cli.mjs`
+    // refuses the file.
+    if (entry === false) return false
+    return typeof entry?.style === 'string' ? entry.style : undefined
+  })
 
 /**
  * The abbreviations a rule configuration states, read beside the doctrine and for the
@@ -272,11 +281,11 @@ export async function configuredRules(startDir) {
       const found = await loadFamily(dir, names)
       if (!found) continue
       if (found.error) {
-        // `markdownlint` is what reports a broken configuration properly; this says only
-        // that it is not reading anything out of it, which is the part a silent fallback
-        // to the defaults would hide.
-        console.error(`sembr-format: ignoring ${found.path}: ${found.error.message}`)
-        return undefined
+        // The cause once per directory, because it is a parser dump and the refusal it
+        // explains has to stay one line per file. `markdownlint` is what reports a broken
+        // configuration properly; this says only what this tool could not read out of it.
+        console.error(`sembr-format: cannot read ${found.path}: ${found.error.message}`)
+        return { unreadable: found.path }
       }
       return { config: found.config, from: found.path }
     }
@@ -302,6 +311,12 @@ export async function configuredRules(startDir) {
 export async function configuredGeometry(startDir) {
   const settled = await configuredRules(startDir)
   if (!settled) return undefined
+  // **A configuration that cannot be parsed settles nothing, and this is the tool that
+  // writes.** It warned and then reflowed the tree at the default column — 100 where the
+  // file asked for 60 — exit 0, where markdownlint refuses to run at all with that file.
+  // Carried rather than thrown, like every other refusal: read once per directory,
+  // reported once per file.
+  if (settled.unreadable !== undefined) return { unreadable: settled.unreadable }
   return {
     ceiling: ceilingOf(settled.config),
     style: styleOf(settled.config),

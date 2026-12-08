@@ -189,7 +189,7 @@ function geometryIn(settled) {
     // `false` only where the configuration says so; `reflow` reads silence as the default.
     spacing: settled?.spacing,
     from,
-    refusal: refusalOf({ style, width, from, styleFrom }),
+    refusal: refusalOf({ style, width, from, styleFrom, unreadable: settled?.unreadable }),
   }
 }
 
@@ -211,7 +211,15 @@ const said = (from) => (from === undefined ? '' : ` (from ${from})`)
  * and every break is the column's — silently, from a formatter whose whole purpose is the
  * opposite.
  */
-function refusalOf({ style, width, from, styleFrom }) {
+function refusalOf({ style, width, from, styleFrom, unreadable }) {
+  if (unreadable !== undefined) {
+    return `${unreadable} cannot be parsed, so nothing settles the column or the doctrine`
+  }
+  // Before `isStyle`, which would report it as a style named "false": the configuration
+  // did not misspell a doctrine, it asked for none, and nothing here may pick one.
+  if (style === false) {
+    return `the break doctrine is turned off${said(styleFrom)}, so there is none to apply`
+  }
   if (!isStyle(style)) {
     const names = Object.values(STYLES).join(', ')
     return `style "${style}"${said(styleFrom)} is not one of ${names}`

@@ -207,6 +207,20 @@ describe('sembr-format — the command', () => {
       expect(status).toBe(1)
       expect(stderr).toContain('.markdownlint.json')
     })
+
+    /**
+     * `SEMBR002: false` was honoured and this was not, so a repository that had turned the
+     * doctrine off still had its tree rewritten under it, by the tool that writes, exit 0.
+     * There is nothing to fall back to: a default doctrine is one of the two this rule
+     * names, and the configuration named neither.
+     */
+    it('refuses the file when the configuration turns the doctrine off', () => {
+      const dir = tree({ 'a.md': SPLIT, '.markdownlint.json': '{ "SEMBR003": false }\n' })
+      const { status, stderr } = run(['a.md'], dir)
+      expect(status).toBe(1)
+      expect(stderr).toContain('.markdownlint.json')
+      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(SPLIT)
+    })
   })
 
   /**
@@ -229,6 +243,19 @@ describe('sembr-format — the command', () => {
       'Deux règles\u00a0: une\u202f; et une autre, pour que la ligne soit assez longue.\n',
     )
     expect(readFileSync(join(dir, 'off/b.md'), 'utf8')).toBe(SPACED)
+  })
+
+  /**
+   * A configuration markdownlint itself refuses to run with was warned about and then
+   * ignored, so the tree was rewritten at the default column — 100 where the file asked
+   * for 60 — exit 0. The warning goes to a stderr no batch reads; the file is what stays.
+   */
+  it('refuses the file when the configuration cannot be parsed', () => {
+    const dir = tree({ 'a.md': DOC, '.markdownlint.json': '{ "MD013": {"line_length": 60},,,\n' })
+    const { status, stderr } = run(['a.md'], dir)
+    expect(status).toBe(1)
+    expect(stderr).toContain('.markdownlint.json')
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(DOC)
   })
 
   /**

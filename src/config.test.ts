@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf } from './config.mjs'
+import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf, styleOf } from './config.mjs'
 import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox'
 
 const CLI2 = (ceiling: number) =>
@@ -322,6 +322,21 @@ describe('configuredGeometry — what the repository states', () => {
 
   it('says nothing about the spacing when no key mentions the rule', () => {
     expect(spacingOf({ MD013: { line_length: 90 } })).toBeUndefined()
+  })
+
+  /**
+   * The doctrine turned off, read as such and not as silence: `sembr-format` has no
+   * doctrine to fall back to, so this is what lets it refuse rather than pick one.
+   */
+  it.each([['SEMBR003'], ['sembr-break-style']])(
+    'reads the doctrine turned off under %s',
+    (key) => {
+      expect(styleOf({ [key]: false })).toBe(false)
+    },
+  )
+
+  it.each([[true], [{}], [undefined]])('says nothing about the doctrine for %p', (value) => {
+    expect(styleOf({ SEMBR003: value })).toBeUndefined()
   })
 
   it('answers nothing when no configuration states a column', async () => {
