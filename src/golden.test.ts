@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { enforcing } from './fixtures/rules.ts'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { overLong, reflow, render } from './format.mjs'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { STYLES, packsSentences } from './styles.mjs'
+import { STYLES, packsSentences } from './styles.ts'
 
 /**
  * **The golden harness: the formatter's whole output, frozen.**
@@ -73,7 +72,7 @@ const CORPUS = [
  * 41, and `wrap`'s bail-out under a narrow width — 98 columns under a width of 60, once —
  * is a packed-at-60 phenomenon that nothing else here reaches.
  *
- * A run names its **doctrine** and `styles.mjs` maps it, so the harness takes the
+ * A run names its **doctrine** and `styles.ts` maps it, so the harness takes the
  * permission the way the bin does. Derived rather than written out because `key` is
  * load-bearing twice, as the snapshot path and the test name, and a key that drifts from
  * `${width}-${style}` is the one mistake with no alarm: `toMatchFileSnapshot` writes a

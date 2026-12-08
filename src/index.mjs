@@ -23,7 +23,7 @@ import {
   stringList,
 } from './sentences.mjs'
 import { OPENER, SPACING_NAMES, spacingEdits } from './spacing.mjs'
-import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.mjs'
+import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.ts'
 
 /**
  * Blocks whose lines are not prose at all. Their content is skipped whole,

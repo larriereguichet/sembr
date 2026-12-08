@@ -22,7 +22,7 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stringList } from './sentences.mjs'
 import { SPACING_NAMES } from './spacing.mjs'
-import { BREAK_STYLE_NAMES } from './styles.mjs'
+import { BREAK_STYLE_NAMES } from './styles.ts'
 
 /**
  * The candidates, by family, each family in markdownlint-cli2's own order — its two

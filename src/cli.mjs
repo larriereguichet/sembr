@@ -18,7 +18,7 @@ import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { columnOf, configuredGeometry } from './config.mjs'
 import { DEFAULTS, overLong, reflow, render } from './format.mjs'
-import { STYLES, isStyle, packsSentences } from './styles.mjs'
+import { STYLES, isStyle, packsSentences } from './styles.ts'
 
 const USAGE = `sembr-format [options] <file…>
 

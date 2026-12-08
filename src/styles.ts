@@ -2,13 +2,13 @@
  * The break doctrines, and the names of the rule that selects between them.
  *
  * A module of its own, and a small one, because three places need these strings and none
- * of them should own them. `index.mjs` declares the rule, `config.mjs` matches the rule's
- * key in a configuration, and `cli.mjs` validates a flag — so leaving the list in any one
- * of them makes the other two copy it. `config.mjs` did, as a regex, and this branch had
- * just added an alias to the rule it was copying.
+ * of them should own them. `index` declares the rule, `config` matches the rule's key in a
+ * configuration, and `cli` validates a flag — so leaving the list in any one of them makes
+ * the other two copy it. `config` did, as a regex, and the branch that found it had just
+ * added an alias to the rule it was copying.
  *
- * `sentences.mjs` is not the home either: it is about splitting sentences, and it held
- * these only because both importers already shared it.
+ * `sentences` is not the home either: it is about splitting sentences, and it held these
+ * only because both importers already shared it.
  */
 
 /**
@@ -20,10 +20,14 @@
 export const STYLES = {
   SENTENCE_PER_LINE: 'one-sentence-per-line',
   SEMANTIC_BREAKS: 'semantic-breaks-only',
-}
+} as const
+
+/** A doctrine this package implements, which is one of exactly two strings. */
+export type Style = (typeof STYLES)[keyof typeof STYLES]
 
 /** Whether a configured or typed value names a doctrine this package implements. */
-export const isStyle = (value) => Object.values(STYLES).includes(value)
+export const isStyle = (value: unknown): value is Style =>
+  Object.values<string>(STYLES).includes(value as string)
 
 /**
  * The geometric permission a doctrine grants: whether two whole sentences may share a line.
@@ -32,9 +36,15 @@ export const isStyle = (value) => Object.values(STYLES).includes(value)
  * doctrine into this one boolean — the engine takes the permission, so the vocabulary stops
  * at the bin — and the golden harness has to translate it the same way or it measures a
  * geometry the shipped tool would never produce. Two copies of a one-line mapping is how
- * `config.mjs` came to hold this module's list as a regex, which then drifted.
+ * `config` came to hold this module's list as a regex, which then drifted.
+ *
+ * **`unknown` and not `Style`**, because the bin asks this of a value it has not yet
+ * refused: a configuration stating `SEMBR003: false` reaches here before `refusalOf`
+ * throws. A predicate that answers "is this value the packing doctrine" is true of
+ * anything; one that demands a doctrine would need a cast at the only call site that
+ * matters.
  */
-export const packsSentences = (style) => style === STYLES.SEMANTIC_BREAKS
+export const packsSentences = (style: unknown): boolean => style === STYLES.SEMANTIC_BREAKS
 
 /**
  * `SEMBR003`'s names, in markdownlint's order: the identifier, an alias naming the
