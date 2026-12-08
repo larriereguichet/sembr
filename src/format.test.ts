@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { check, enforcing, fix, tally } from './fixtures/rules'
+import { check, enforcing, fix, tally } from './fixtures/rules.ts'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { DEFAULTS, format, render } from './format.mjs'
 
@@ -14,7 +14,7 @@ const CEILINGS = [100, 120]
  * measuring different sets, both green.
  */
 const prose = (text: string) =>
-  text.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#'))
+  text.split('\n').filter((line: string) => line.trim() !== '' && !line.startsWith('#'))
 
 /** Every reflow must leave the rendered document identical (SemBr rule 2). */
 const stable = (source: string) => {
@@ -176,7 +176,7 @@ describe('format — reflow to semantic line breaks', () => {
     expect(render(out)).toBe(render(source))
     expect(await enforcing(out)).toHaveLength(0)
     expect(render(out)).toContain('<strong>')
-    expect(out.split('\n').filter((line) => line.length > 60)).toEqual([])
+    expect(out.split('\n').filter((line: string) => line.length > 60)).toEqual([])
   })
 
   /**
@@ -216,7 +216,7 @@ describe('format — reflow to semantic line breaks', () => {
     const source = `**${'Un deux trois quatre cinq six   sept huit neuf dix onze douze treize quatorze'}**`
     const out = format(source, { width: 35 })
     expect(render(out)).toBe(render(source))
-    expect(out.split('\n').filter((line) => /\s$/.test(line))).toEqual([])
+    expect(out.split('\n').filter((line: string) => /\s$/.test(line))).toEqual([])
   })
 
   /**
@@ -234,7 +234,7 @@ describe('format — reflow to semantic line breaks', () => {
     for (const width of [25, 30, 40]) {
       const out = format(source, { width })
       expect(render(out)).toBe(render(source))
-      expect(out.split('\n').filter((line) => line.trim() === '=')).toEqual([])
+      expect(out.split('\n').filter((line: string) => line.trim() === '=')).toEqual([])
     }
   })
 
@@ -483,7 +483,7 @@ describe('the width and the minimum line are arguments, not an environment', () 
     const sentence =
       'Pourtant, la reconciliation complete des identifiants Keycloak et des comptes PeerTube demandait une passe exhaustive.'
     const lines = format(sentence, { width: 100 }).split('\n')
-    expect(lines.map((line) => line.length)).toEqual([86, 31])
+    expect(lines.map((line: string) => line.length)).toEqual([86, 31])
     expect(lines[0]).not.toBe('Pourtant,')
   })
 
@@ -495,13 +495,13 @@ describe('the width and the minimum line are arguments, not an environment', () 
   it('fills to leave no orphan when no boundary can hold the break', () => {
     const lines = format(`${'motmotmot '.repeat(12)}fin.`, { width: 100 }).split('\n')
     expect(lines).toHaveLength(2)
-    expect(lines.map((line) => line.length)).toEqual([89, 34])
+    expect(lines.map((line: string) => line.length)).toEqual([89, 34])
   })
 
   /** And where there is room for neither end, the strand stands: three bad options. */
   it('leaves the strand when the sentence is too short to re-cut', () => {
     const lines = format(`${'motmotmot '.repeat(4)}fin.`, { width: 40 }).split('\n')
-    expect(lines.map((line) => line.length)).toEqual([39, 4])
+    expect(lines.map((line: string) => line.length)).toEqual([39, 4])
   })
 
   /** SemBr rule 2 holds at every width, which is what makes a width safe to change. */
@@ -552,8 +552,8 @@ describe('the reference text — the MIT licence, reflowed', () => {
    */
   it.each(CEILINGS)('keeps every line inside %i columns and above the minimum', (width) => {
     const lines = prose(format(licence, { width }))
-    expect(lines.filter((line) => line.length > width)).toEqual([])
-    expect(lines.filter((line) => line.length < DEFAULTS.minLine)).toEqual([])
+    expect(lines.filter((line: string) => line.length > width)).toEqual([])
+    expect(lines.filter((line: string) => line.length < DEFAULTS.minLine)).toEqual([])
   })
 
   it.each(CEILINGS)('is accepted by the rules it formats for, at %i columns', async (width) => {
@@ -575,7 +575,8 @@ describe('the reference text — the MIT licence, reflowed', () => {
       (text.split('\n\n').find((block) => block.startsWith('Permission is hereby')) ?? '')
         .split('\n')
         .slice(0, -1)
-    const onBoundary = (lines: string[]) => lines.filter((line) => /[,:;]$/.test(line)).length
+    const onBoundary = (lines: string[]) =>
+      lines.filter((line: string) => /[,:;]$/.test(line)).length
 
     expect(grant(licence)).toHaveLength(5)
     expect(onBoundary(grant(licence))).toBe(0)
@@ -609,7 +610,7 @@ describe('the reference text — the MIT licence, reflowed', () => {
   it.each(CEILINGS)('ends one line on a function word, at %i columns', (width) => {
     const tells = format(licence, { width })
       .split('\n')
-      .filter((line) => /\s(and|or|the|of|to|in|a|an|for|with|that)$/i.test(line))
+      .filter((line: string) => /\s(and|or|the|of|to|in|a|an|for|with|that)$/i.test(line))
     expect(tells).toHaveLength(1)
     // The sentence with no comma in it, so nothing semantic could have taken the break.
     expect(tells[0]).toContain('The above copyright notice')
@@ -957,7 +958,7 @@ describe('format — packing sentences', () => {
     const text =
       'Premiere phrase assez longue pour depasser la largeur toute seule, avec une virgule. Deuxieme phrase, elle aussi un peu longue, pour voir.'
     const lines = format(text, { ...STYLE, width: 50 }).split('\n')
-    expect(lines.every((line) => line.length <= 50)).toBe(true)
+    expect(lines.every((line: string) => line.length <= 50)).toBe(true)
     expect(lines.length).toBeGreaterThan(2)
   })
 

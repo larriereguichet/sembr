@@ -15,7 +15,9 @@ const THIN_NBSP = ' '
  */
 describe('spacing — the edits both consumers read', () => {
   it('reports one edit per space, left to right', () => {
-    expect(spacingEdits('Deux règles : une ; voilà').map((e) => e.index)).toEqual([11, 17])
+    expect(
+      spacingEdits('Deux règles : une ; voilà').map((e: { index: number }) => e.index),
+    ).toEqual([11, 17])
   })
 
   /**
@@ -25,7 +27,7 @@ describe('spacing — the edits both consumers read', () => {
    * as two `fixInfo` with the same `editColumn`, an overlap for `--fix` to resolve.
    */
   it('reports one edit for a space two readings claim', () => {
-    expect(spacingEdits('« ! »').map((e) => e.index)).toEqual([1, 3])
+    expect(spacingEdits('« ! »').map((e: { index: number }) => e.index)).toEqual([1, 3])
     expect(spaced('« ! »', '« ! »')).toBe(`«${THIN_NBSP}!${NBSP}»`)
   })
 

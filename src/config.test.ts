@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf, styleOf } from './config.mjs'
-import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox'
+import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox.ts'
 
 const CLI2 = (ceiling: number) =>
   `export default { config: { MD013: { line_length: ${ceiling} } } }\n`
@@ -352,6 +352,7 @@ describe('configuredGeometry — what the repository states', () => {
     vi.doMock('markdownlint/promise', () => {
       throw new Error('ERR_MODULE_NOT_FOUND')
     })
+    // @ts-expect-error — plain ESM JavaScript, shipped as-is.
     const degraded = await import('./config.mjs')
     const dir = sandbox({
       ...GIT,

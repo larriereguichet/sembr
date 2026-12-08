@@ -20,7 +20,7 @@
     "lint"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "homepage": "https://codeberg.org/lutangar/markdownlint-rule-sembr",
   "bugs": "https://codeberg.org/lutangar/markdownlint-rule-sembr/issues",
@@ -30,7 +30,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "lint": "biome check . && markdownlint-cli2 \"**/*.md\"",
+    "lint": "tsc && biome check . && markdownlint-cli2 \"**/*.md\"",
     "lint:fix": "biome check --write . && markdownlint-cli2 --fix \"**/*.md\"",
     "format": "node src/cli.mjs"
   },
@@ -42,8 +42,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
+    "@types/node": "^26.6.11",
     "markdownlint": "^0.40.0",
     "markdownlint-cli2": "^0.22.1",
+    "typescript": "^7.0.2",
     "vitest": "^2.1.9"
   },
   "publishConfig": {
