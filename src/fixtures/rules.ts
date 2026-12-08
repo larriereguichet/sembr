@@ -1,7 +1,6 @@
 import { applyFixes } from 'markdownlint'
 import { lint } from 'markdownlint/promise'
-// @ts-expect-error — the rules are plain ESM JavaScript, shipped as-is.
-import rules from '../index.mjs'
+import rules from '../index.ts'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { EVERY_RULE } from '../report.mjs'
 

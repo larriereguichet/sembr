@@ -4,8 +4,8 @@
   "description": "markdownlint rules in support of semantic line breaks",
   "license": "MIT",
   "type": "module",
-  "main": "src/index.mjs",
-  "exports": "./src/index.mjs",
+  "main": "src/index.ts",
+  "exports": "./src/index.ts",
   "bin": {
     "sembr-format": "src/cli.mjs",
     "sembr-report": "src/report-cli.mjs"

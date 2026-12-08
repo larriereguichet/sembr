@@ -12,6 +12,8 @@
  * Plain `.mjs`: markdownlint loads the module directly, so a rule that needed a
  * build step would make linting depend on compiling.
  */
+import type { MicromarkToken, Rule, RuleOnError, RuleParams } from 'markdownlint'
+// @ts-expect-error — `markdownlint-rule-helpers` ships no declarations.
 import { filterByTypes } from 'markdownlint-rule-helpers/micromark'
 import {
   BOUNDARY,
@@ -66,9 +68,9 @@ const FILLER = 'x'
  * for the report as much as for the repair — a reader told to put a non-breaking space
  * there would break the link by hand.
  */
-function linkKeys(tokens) {
-  const keys = []
-  for (const link of filterByTypes(tokens, ['link'])) {
+function linkKeys(tokens: MicromarkToken[]): MicromarkToken[] {
+  const keys: MicromarkToken[] = []
+  for (const link of filterByTypes(tokens, ['link']) as MicromarkToken[]) {
     const states = link.children.find(
       (child) => child.type === 'resource' || child.type === 'reference',
     )
@@ -91,14 +93,19 @@ function linkKeys(tokens) {
  * read from this view addresses the same character in the source, which is what
  * `fixInfo` needs.
  */
-function proseLines(params) {
-  const { tokens } = params.parsers.micromark
-  const skipped = new Set()
-  for (const token of filterByTypes(tokens, SKIPPED_BLOCKS)) {
+function proseLines(params: RuleParams): (string | null)[] {
+  const tokens = params.parsers.micromark.tokens as MicromarkToken[]
+  const skipped = new Set<number>()
+  for (const token of filterByTypes(tokens, SKIPPED_BLOCKS) as MicromarkToken[]) {
     for (let line = token.startLine; line <= token.endLine; line++) skipped.add(line)
   }
-  const lines = params.lines.map((line, index) => (skipped.has(index + 1) ? null : line))
-  for (const token of [...filterByTypes(tokens, MASKED_SPANS), ...linkKeys(tokens)]) {
+  const lines: (string | null)[] = params.lines.map((line, index) =>
+    skipped.has(index + 1) ? null : line,
+  )
+  for (const token of [
+    ...(filterByTypes(tokens, MASKED_SPANS) as MicromarkToken[]),
+    ...linkKeys(tokens),
+  ]) {
     for (let line = token.startLine; line <= token.endLine; line++) {
       const index = line - 1
       const source = lines[index]
@@ -112,20 +119,23 @@ function proseLines(params) {
 }
 
 /** Walk the prose lines, giving each rule the masked text and the source. */
-function eachProseLine(params, visit) {
+function eachProseLine(
+  params: RuleParams,
+  visit: (masked: string, source: string, lineNumber: number) => void,
+): void {
   const masked = proseLines(params)
   masked.forEach((line, index) => {
     if (line === null || line.trim() === '') return
-    visit(line, params.lines[index], index + 1)
+    visit(line, params.lines[index] as string, index + 1)
   })
 }
 
-const orphanPunctuation = {
+const orphanPunctuation: Rule = {
   names: ['SEMBR001', 'sembr-orphan-punctuation'],
   description: 'Line starts with punctuation that belongs to the previous line',
   tags: ['whitespace', 'sembr'],
   parser: 'micromark',
-  function: (params, onError) => {
+  function: (params: RuleParams, onError: RuleOnError) => {
     eachProseLine(params, (masked, source, lineNumber) => {
       const prefix = LEADING_MARKUP.exec(masked)?.[0].length ?? 0
       const character = masked[prefix]
@@ -140,12 +150,12 @@ const orphanPunctuation = {
   },
 }
 
-const nonBreakingSpace = {
+const nonBreakingSpace: Rule = {
   names: SPACING_NAMES,
   description: 'Ordinary space where French typography requires a non-breaking one',
   tags: ['whitespace', 'sembr'],
   parser: 'micromark',
-  function: (params, onError) => {
+  function: (params: RuleParams, onError: RuleOnError) => {
     eachProseLine(params, (masked, source, lineNumber) => {
       // Where they go is `spacing.ts`'s to say, because `sembr-format` applies the same
       // substitution to a block it reflows: a document it has written satisfies this rule.
@@ -167,7 +177,7 @@ const nonBreakingSpace = {
 }
 
 /** What a wrapped line has to repeat to stay in the same block. */
-function continuationPrefix(source) {
+function continuationPrefix(source: string): string {
   const [, quote = '', bullet = ''] = LEADING_MARKUP.exec(source) ?? []
   return quote + ' '.repeat(bullet.length)
 }
@@ -189,12 +199,12 @@ function continuationPrefix(source) {
  *   the meaning decides *where*. Two whole sentences may share a line if they fit. It is
  *   a deliberate deviation from item 4, which `README.md` records as one.
  */
-const breakStyle = {
+const breakStyle: Rule = {
   names: BREAK_STYLE_NAMES,
   description: 'Semantic line break style',
   tags: ['sembr'],
   parser: 'micromark',
-  function: (params, onError) => {
+  function: (params: RuleParams, onError: RuleOnError) => {
     // An unknown style is a typo in a configuration that decides how a whole tree gets
     // written, so it is reported rather than silently treated as the default.
     const style = params.config.style ?? STYLES.SENTENCE_PER_LINE
@@ -276,12 +286,12 @@ const breakStyle = {
   },
 }
 
-const splitInlineSpan = {
+const splitInlineSpan: Rule = {
   names: ['SEMBR004', 'sembr-split-inline-span'],
   description: 'A code span is split across lines',
   tags: ['code', 'sembr'],
   parser: 'micromark',
-  function: (params, onError) => {
+  function: (params: RuleParams, onError: RuleOnError) => {
     for (const token of filterByTypes(params.parsers.micromark.tokens, ['codeText'])) {
       if (token.startLine === token.endLine) continue
       onError({
@@ -311,7 +321,7 @@ const splitInlineSpan = {
  * fighting its own `--fix`. No `fixInfo` either: moving a break is reflowing, which is a
  * formatter's job.
  */
-const columnChosenBreak = {
+const columnChosenBreak: Rule = {
   names: ['SEMBR005', 'sembr-column-chosen-break'],
   description: 'A line ends on a function word, so the break fell mid-clause',
   // **Not the `sembr` tag**, which is the switch for the rules that *enforce* the
@@ -322,7 +332,7 @@ const columnChosenBreak = {
   // this either way.
   tags: ['sembr-measure'],
   parser: 'micromark',
-  function: (params, onError) => {
+  function: (params: RuleParams, onError: RuleOnError) => {
     const extra = stringList(params.config.function_words) ?? []
     const words = new Set([...DEFAULT_FUNCTION_WORDS, ...extra].map((w) => w.toLowerCase()))
     // A paragraph's last line ends because the paragraph does, not because anything chose
@@ -362,4 +372,12 @@ const columnChosenBreak = {
   },
 }
 
-export default [orphanPunctuation, nonBreakingSpace, breakStyle, splitInlineSpan, columnChosenBreak]
+const rules: Rule[] = [
+  orphanPunctuation,
+  nonBreakingSpace,
+  breakStyle,
+  splitInlineSpan,
+  columnChosenBreak,
+]
+
+export default rules

@@ -2,8 +2,7 @@ import { join } from 'node:path'
 import { lint } from 'markdownlint/promise'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanupSandboxes, sandbox } from './fixtures/sandbox.ts'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import rules from './index.mjs'
+import rules from './index.ts'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { report } from './report.mjs'
 

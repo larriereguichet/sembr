@@ -1,7 +1,7 @@
 {
   // The package lints itself with the rules it ships. A rule its own
   // documentation cannot satisfy is a rule to reconsider.
-  "customRules": ["./src/index.mjs"],
+  "customRules": ["./src/index.ts"],
   "config": {
     "default": true,
     "MD013": { "line_length": 100, "code_blocks": false, "tables": false },
