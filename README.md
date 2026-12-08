@@ -140,6 +140,12 @@ because it decides how a whole tree gets written:
 `semantic-break-only`, one letter off, used to reflow everything
 one sentence per line and exit 0.
 
+`SEMBR003: false` is refused the same way, having asked for no doctrine at all,
+and so is a configuration the reader cannot parse —
+there is no default to fall back to that the file did not decline.
+A typed `--style` passes the first, and `--ceiling` with `--style` the second:
+between them they are everything a configuration settles that has no safe default.
+
 The default enforces the one **MUST** of the specification about where a break falls.
 Sentence boundaries come from
 [sentence-splitter](https://github.com/textlint-rule/sentence-splitter),
@@ -472,7 +478,12 @@ They run on the micromark token stream, so fenced and indented code blocks,
 HTML blocks and tables are skipped whole, and code spans, link destinations,
 reference labels, link definitions, autolinks, inline HTML and images are masked
 inside a line before any rule sees it.
-Link *text* stays visible: it is prose, and a sentence can end in it.
+Link *text* stays visible: it is prose, and a sentence can end in it —
+unless it is also the link's key, which a shortcut `[key]` and a collapsed `[key][]`
+reference have no second bracket to hold.
+There the text is prose to the reader and an identifier to the parser at once,
+and a character written into it unresolves the link,
+so it is masked like any other key.
 
 ## Issues and patches
 
