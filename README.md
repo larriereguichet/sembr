@@ -255,6 +255,17 @@ and wraps each one at the latest boundary of meaning that fits —
 a clause end within reach, plain filling otherwise.
 Headings, tables, code blocks and link definitions are copied through untouched.
 
+A code span, a link and an image are atoms: a break never falls inside one.
+An emphasis span is an atom too, **unless it is wider than the line** —
+then the break falls at one of its internal spaces, never against a delimiter,
+and the span renders as it did.
+
+Under the conformant doctrine a sentence ending inside such a span keeps it whole:
+a break there would leave the delimiter unclosed on the line,
+and `SEMBR003` would report the boundary it re-exposes.
+Under `semantic-breaks-only` that rule stands aside, so the span is broken —
+the render still holds, and the rules still accept the result.
+
 It also inserts the non-breaking spaces `SEMBR002` reports, from that rule's own module,
 which is one pass rather than two on French prose —
 and the character is what then stops a line breaking before the mark.

@@ -158,14 +158,28 @@ const PLACEHOLDER = new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g')
  * code spans, links and images outside them. The splitter does not know Markdown
  * — `!` in `overdueMinors !== 0` reads to it as a sentence end — and a code span
  * inside an emphasis rides along in its atom rather than being masked again.
+ *
+ * **An emphasis span is an atom for meaning and a sequence of words for geometry**, and
+ * the two readings are what this returns: `restore` for anyone measuring or emitting, and
+ * `pieces` for the only layer entitled to break one. The splitter sees the atom it has
+ * always seen — masking less would change what it reads, and a span whose interior ends on
+ * `?` holds one sentence alone and a mid-block boundary in context, so a predicate up here
+ * cannot tell. `wrap` decides, where the width and the prefix are known.
+ *
+ * An emphasis span's own interior atoms are masked before it is kept, which is what makes
+ * splitting it on spaces safe: a code span or a link inside it is one placeholder and
+ * carries no space of its own. The fixpoint below unwinds both levels.
  */
 function mask(text) {
   const kept = []
+  const emphasis = new Set()
   const hide = (span) => `${OPEN}${kept.push(span) - 1}${CLOSE}`
   let masked = ''
   let cursor = 0
   for (const [start, end] of emphasisSpans(text).sort((a, b) => a[0] - b[0])) {
-    masked += text.slice(cursor, start) + hide(text.slice(start, end))
+    const span = text.slice(start, end).replace(ATOM, hide)
+    emphasis.add(kept.length)
+    masked += text.slice(cursor, start) + hide(span)
     cursor = end
   }
   masked += text.slice(cursor)
@@ -183,7 +197,37 @@ function mask(text) {
     } while (text !== previous)
     return text
   }
-  return { masked, restore }
+  /**
+   * The words a masked token splits into, when it holds one emphasis span with a space in
+   * it, and nothing otherwise.
+   *
+   * The delimiters come along glued to the first and last word, because that is where they
+   * sit — which is why no break can land against one, and why nothing here re-derives a
+   * delimiter run micromark already found.
+   *
+   * **The span is rarely the whole token.** The 1791 declaration's subtitle is
+   * `*…législature*.`, the full stop outside the emphasis and against it, so a token is
+   * the placeholder plus whatever punctuation leans on either side. That punctuation
+   * rides on the piece it was already touching. One span per token, or the split would
+   * have to guess which of two atoms the surrounding characters belong to.
+   *
+   * **Empty pieces are dropped, as the top-level tokenising drops them.** A run of two
+   * spaces inside a span made one, and an empty piece is whitespace at the end of a line:
+   * two spaces left a trailing space the formatter had introduced, three left two — a hard
+   * break, so the render moved and the file was refused where before it reflowed.
+   */
+  const pieces = (token) => {
+    const found = [...token.matchAll(PLACEHOLDER)]
+    if (found.length !== 1) return undefined
+    const [match] = found
+    const span = kept[Number(match[1])]
+    if (!emphasis.has(Number(match[1])) || !span.includes(' ')) return undefined
+    const words = span.split(' ').filter((word) => word !== '')
+    words[0] = token.slice(0, match.index) + words[0]
+    words[words.length - 1] += token.slice(match.index + match[0].length)
+    return words
+  }
+  return { masked, view: { restore, pieces } }
 }
 
 /**
@@ -200,18 +244,32 @@ const ORPHAN_LEAD = new RegExp(`^[${ORPHAN_PUNCTUATION}]`)
  */
 const BLOCK_MARKER = /^(?:[-+*]|>+|#{1,6}|\d{1,9}[.)]|`{3,}|~{3,})$/
 
-/** Tokens for wrapping: words, with anything that must not open a line reattached. */
-function tokenize(text, restore) {
+/**
+ * Tokens for wrapping: words, with anything that must not open a line reattached.
+ *
+ * **An emphasis span is one token until it cannot be one.** `tooLong` is the caller's
+ * question, asked of the restored span, because only the caller knows the width and the
+ * prefix the line will carry; `view.pieces` is the masking's answer about which tokens may
+ * be split at all. A span that fits is left whole and moves to the next line as any atom
+ * does, so nothing moves for spans that do not need it.
+ *
+ * The delimiters ride on the first and last word, since that is where they sit, so a break
+ * can never land against one. The orphan and block-marker gluing then runs over the pieces
+ * like any other word: a `;` inside a span is reattached to the word before it.
+ */
+function tokenize(text, view, tooLong = () => false) {
   const tokens = []
-  for (const token of text
-    .split(' ')
-    .filter((t) => t !== '')
-    .map(restore)) {
+  const push = (token) => {
     if (tokens.length > 0 && (ORPHAN_LEAD.test(token) || BLOCK_MARKER.test(token))) {
       tokens[tokens.length - 1] += ` ${token}`
     } else {
       tokens.push(token)
     }
+  }
+  for (const masked of text.split(' ').filter((t) => t !== '')) {
+    const restored = view.restore(masked)
+    const pieces = tooLong(restored) ? view.pieces(masked) : undefined
+    for (const piece of pieces ?? [masked]) push(view.restore(piece))
   }
   return tokens
 }
@@ -306,9 +364,13 @@ function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
  * before with a space — so splitting a finished line back on spaces would un-glue it
  * and could open the next line on a `».`.
  */
-function wrap(text, firstPrefix, contPrefix, restore, settings) {
+function wrap(text, firstPrefix, contPrefix, view, settings) {
   const { width, minLine } = settings
-  const tokens = tokenize(text, restore)
+  // A span that cannot fit behind the continuation prefix cannot fit any line this wrap
+  // produces, so that is the question `tokenize` is given. Measured behind the prefix and
+  // not against the width alone: a 97-column span under a 4-column list marker overran by
+  // one and stayed whole when the mechanism could have broken it.
+  const tokens = tokenize(text, view, (span) => contPrefix.length + span.length > width)
   /** A run's index decides its prefix, and that is the only thing that decides it. */
   const prefixAt = (i) => (i === 0 ? firstPrefix : contPrefix)
   const runs = []
@@ -408,13 +470,13 @@ function wrap(text, firstPrefix, contPrefix, restore, settings) {
  * asked of `wrap`, not predicted, because `wrap` is what will produce it; and only when
  * the whole group no longer fits one line, which is the common case and the cheap test.
  */
-function packSentences(nodes, firstPrefix, contPrefix, restore, settings) {
+function packSentences(nodes, firstPrefix, contPrefix, view, settings) {
   const raws = nodes.map((node) => node.raw.trim()).filter((raw) => raw !== '')
   const groups = []
   for (const raw of raws) {
     const prefix = groups.length > 1 ? contPrefix : firstPrefix
     const open = groups[groups.length - 1]
-    if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, restore, settings)) {
+    if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, view, settings)) {
       groups[groups.length - 1] = `${open} ${raw}`
     } else {
       groups.push(raw)
@@ -432,13 +494,13 @@ function packSentences(nodes, firstPrefix, contPrefix, restore, settings) {
  * came out 124 columns wide. `wrap` restores before measuring too; this has to agree with
  * it or the packing undoes the ceiling.
  */
-function fitsAfter(open, raw, prefix, contPrefix, restore, settings) {
-  if (restore(`${prefix}${open} ${raw}`).length <= settings.width) return true
-  const lines = wrap(open, prefix, contPrefix, restore, settings)
+function fitsAfter(open, raw, prefix, contPrefix, view, settings) {
+  if (view.restore(`${prefix}${open} ${raw}`).length <= settings.width) return true
+  const lines = wrap(open, prefix, contPrefix, view, settings)
   const tail = lines[lines.length - 1]
   // A single line means the group did not fit at all, so there is no tail to fill.
   if (lines.length === 1) return false
-  return restore(`${tail} ${raw}`).length <= settings.width
+  return view.restore(`${tail} ${raw}`).length <= settings.width
 }
 
 /**
@@ -477,13 +539,13 @@ function emit(block, settings) {
           joined.replace(NOT_TYPOGRAPHY, (span) => 'x'.repeat(span.length)),
         )
       : joined
-    const { masked, restore } = mask(typeset)
+    const { masked, view } = mask(typeset)
     const nodes = sentencesOf(masked, settings.abbreviations)
     const units = settings.packSentences
-      ? packSentences(nodes, prefix, cont, restore, settings)
+      ? packSentences(nodes, prefix, cont, view, settings)
       : nodes.map((node) => node.raw)
     for (const unit of units) {
-      out.push(...wrap(unit, prefix, cont, restore, settings))
+      out.push(...wrap(unit, prefix, cont, view, settings))
       prefix = cont
     }
     run = []

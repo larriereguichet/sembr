@@ -159,6 +159,66 @@ describe('format — reflow to semantic line breaks', () => {
     expect(render(out)).toContain('<strong>')
   })
 
+  /**
+   * **And breaks inside one when no sentence ends in it**, which is the other half of the
+   * same condition. The test above is the control: a span holding a sentence end stays
+   * whole, because a break there leaves an unclosed delimiter on the line and the shared
+   * splitter cannot see the span, so `SEMBR003` flags the re-exposed boundary. Holding
+   * none, the interior is ordinary prose to the splitter and to the column alike — and a
+   * break at the contact of a delimiter is impossible rather than guarded against, there
+   * being no space between `**` and its word.
+   */
+  it('breaks inside an emphasis span too wide to fit, when no sentence ends in it', async () => {
+    const source =
+      '**Une proposition continue et bien assez longue pour dépasser toute largeur étroite ' +
+      'sans jamais finir une phrase** puis la suite.'
+    const out = format(source, { width: 60 })
+    expect(render(out)).toBe(render(source))
+    expect(await enforcing(out)).toHaveLength(0)
+    expect(render(out)).toContain('<strong>')
+    expect(out.split('\n').filter((line) => line.length > 60)).toEqual([])
+  })
+
+  /**
+   * **The sentence end that is only one in context**, and the defect that moved this
+   * decision out of `mask`. A span ending on `?` or `!` holds one sentence when the
+   * fragment is measured alone and a mid-block boundary when it is read in the document:
+   * the splitter cut after the `?`, the closing `**` opened the next unit, and the span
+   * rendered as literal asterisks.
+   *
+   * Which is why the geometry layer decides this and the meaning layer does not. `mask`
+   * hides the span whole, so `sentencesOf` reads the atom it always read, and no predicate
+   * has to guess what the splitter will do with a fragment it never sees.
+   */
+  it.each([
+    [
+      '?',
+      '**Is this a continuous proposition long enough to pass the chosen width?** Yes, a tail.',
+    ],
+    [
+      '!',
+      '**Une proposition continue et bien assez longue pour dépasser la largeur !** Et la fin.',
+    ],
+    ['.', '**Une proposition continue et bien assez longue pour dépasser la largeur.** Et la fin.'],
+  ])('keeps the render when a wide span ends on "%s"', async (_mark, source) => {
+    const out = format(source, { width: 60 })
+    expect(render(out)).toBe(render(source))
+    expect(await enforcing(out)).toHaveLength(0)
+  })
+
+  /**
+   * **A run of spaces inside a span makes empty pieces, and an empty piece is whitespace
+   * at the end of a line.** The top-level tokenising drops them; the span split did not,
+   * so two spaces left a trailing space the formatter had introduced, and three left two
+   * — a hard break, so the render moved and the file was refused where before it reflowed.
+   */
+  it('drops the empty pieces a run of spaces inside a wide span would make', () => {
+    const source = `**${'Un deux trois quatre cinq six   sept huit neuf dix onze douze treize quatorze'}**`
+    const out = format(source, { width: 35 })
+    expect(render(out)).toBe(render(source))
+    expect(out.split('\n').filter((line) => /\s$/.test(line))).toEqual([])
+  })
+
   it('leaves a single-character setext underline and its title alone', async () => {
     const out = await lockstep('Titre de niveau un\n=\n\nUn paragraphe de texte ici.')
     expect(out).toContain('Titre de niveau un\n=')
@@ -701,7 +761,7 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   })
 
   it.each([
-    [100, 133],
+    [100, 134],
     [120, 123],
   ])('reflows into %i-column lines, %i of them', (width, lines) => {
     expect(format(declaration, { width }).split('\n')).toHaveLength(lines)
@@ -714,22 +774,30 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   })
 
   /**
-   * **The one line the formatter cannot shorten.** `mask` hides an emphasis run behind a
-   * placeholder so that no break strands a `*` delimiter. The placeholder holds no space,
-   * so a line that is one emphasis span and its full stop is a single token, unbreakable
-   * at any width. The subtitle is such a line, 108 columns: it overruns a ceiling of 100
-   * and fits one of 120. `overLong`, in `format.mjs` beside `reflow`, counts it — which is
-   * what its "lines this tool could not shorten" means, and what the golden harness asserts
-   * over the whole corpus.
+   * **The line that used to be unshortenable, and the width that still leaves it whole.**
+   * The subtitle is one emphasis span of 108 columns. Hidden whole it was a single token
+   * no width could break — the placeholder carries no space — and it overran a ceiling of
+   * 100 while fitting one of 120.
+   *
+   * It is still masked whole, and `wrap` now splits the restored token into its words when
+   * the span cannot fit behind the line's continuation prefix. At 120 it fits, so it stays
+   * one token: the relaxation is for spans that need it, and a span that would move whole
+   * to the next line is left to do so. That is what makes the two widths differ here —
+   * `contPrefix` is empty for a top-level paragraph, so the comparison is against the
+   * width, but a span under a list marker is measured behind it.
    */
-  it('cannot break a line that is one whole emphasis span', () => {
+  it('breaks the subtitle where it cannot fit, and leaves it whole where it can', () => {
     const over = (width: number) =>
       prose(format(declaration, { width })).filter((l) => l.length > width)
+    // The line the span opens on. Only one of the two halves carries the words, the other
+    // being its continuation, so the tell is that this one got shorter than the span.
+    const opens = (width: number) =>
+      prose(format(declaration, { width })).filter((l) => l.includes('À décréter'))[0]
 
-    expect(over(100)).toHaveLength(1)
-    expect(over(100)[0]).toContain('À décréter par l’Assemblée nationale')
-    expect(over(100)[0]).toHaveLength(108)
+    expect(over(100)).toEqual([])
+    expect(opens(100).length).toBeLessThan(108)
     expect(over(120)).toEqual([])
+    expect(opens(120)).toHaveLength(108)
   })
 
   it.each(CEILINGS)('is accepted by the rules it formats for, at %i columns', async (width) => {
@@ -751,8 +819,13 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
    *
    * What survives is the breaks `wrap` filled to the width, where a sentence holds no
    * boundary within reach, which item 6 of the specification permits. `SEMBR005` reports
-   * the 3 that end on a function word. It does not see one more, which ends on `toute`,
+   * the 4 that end on a function word. It does not see one more, which ends on `toute`,
    * a word its list does not hold.
+   *
+   * **The fourth arrived with the emphasis narrowing, and it is honest.** The break inside
+   * the subtitle is one the column chose, which is the thing this measure measures: the
+   * line is now under the ceiling and the cost of getting it there is counted, where
+   * before the line simply overran and nothing was counted at all.
    */
   it('fixes the spacing, then reflows, and the render holds through both', async () => {
     const spaced = await fix('SEMBR002', declaration)
@@ -763,7 +836,7 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
 
     const out = format(spaced, { width: 100 })
     expect(render(out)).toBe(render(declaration))
-    expect(await tally(out)).toEqual({ SEMBR005: 3 })
+    expect(await tally(out)).toEqual({ SEMBR005: 4 })
   })
 })
 

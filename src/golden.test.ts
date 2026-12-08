@@ -94,26 +94,26 @@ const RUNS = [
  * Prose lines the formatter left over the width — measured 2026-12-08, and the number this
  * corpus exists to drive down.
  *
- * **Six distinct lines**, each a single unbreakable token in one of two kinds: **four** are
- * an emphasis span, which `mask` hides whole and which the next piece of work makes
- * breakable at its internal spaces — `ddfc.fr.md`'s subtitle and three `structure.md`
- * carries for that purpose; the other **two** are a long `[text](url)`, an atom on purpose
- * and not that work's business. So the number to beat is six, and the floor is two.
+ * **Two distinct lines, and both are a long `[text](url)`** — an atom on purpose, since a
+ * destination carries no space to break at and a break in the text would not shorten it.
+ * That is the floor, and the corpus is on it.
  *
- * Only the runs that leave one are listed. Sixteen of the twenty-four are clean, and
- * writing their zeroes out buried the other eight under the shape of a full grid. Eight
- * runs for six lines, because the same span overruns under either doctrine: packing cannot
+ * It was **six** until the emphasis narrowing landed, four of them an emphasis span
+ * `mask` hid whole: `ddfc.fr.md`'s subtitle, which now breaks at every width where it
+ * cannot fit, and three `structure.md` carries for the purpose, which break at 60 and
+ * stay whole at 100 where they fit. Six golden files moved, 20 lines inserted against 10
+ * removed — the whole blast radius of that change, which is the number this file exists
+ * to produce.
+ *
+ * Only the runs that leave one are listed. Twenty of the twenty-four are clean. Four runs
+ * for two lines, because the same link overruns under either doctrine: packing cannot
  * shorten a line, it only decides whether two sentences share one.
  */
 const RESIDUE: Record<string, number> = {
-  'ddfc.fr.md.100-one-sentence-per-line': 1,
-  'ddfc.fr.md.100-semantic-breaks-only': 1,
-  'ddfc.fr.md.60-one-sentence-per-line': 1,
-  'ddfc.fr.md.60-semantic-breaks-only': 1,
   'structure.md.100-one-sentence-per-line': 1,
   'structure.md.100-semantic-breaks-only': 1,
-  'structure.md.60-one-sentence-per-line': 5,
-  'structure.md.60-semantic-breaks-only': 5,
+  'structure.md.60-one-sentence-per-line': 2,
+  'structure.md.60-semantic-breaks-only': 2,
 }
 
 /** A golden is named for its fixture alone, the corpus holding one directory of paths. */

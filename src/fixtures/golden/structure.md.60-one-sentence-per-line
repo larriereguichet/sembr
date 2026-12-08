@@ -104,8 +104,11 @@ one</span>, is one atom, and so is a
 
 ### Three lines the formatter cannot shorten
 
-**This whole sentence is one emphasis span, and no width can break it while a span is an atom.**
+**This whole sentence is one emphasis span,
+and no width can break it while a span is an atom.**
 
-*This one is italic rather than bold, and is just as unbreakable for the same reason.*
+*This one is italic rather than bold,
+and is just as unbreakable for the same reason.*
 
-**A third, so that the counter the harness keeps has somewhere to fall from.**
+**A third, so that the counter the harness
+keeps has somewhere to fall from.**
