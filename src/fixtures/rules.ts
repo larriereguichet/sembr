@@ -1,7 +1,7 @@
 import { applyFixes } from 'markdownlint'
 import { lint } from 'markdownlint/promise'
-import rules from '../index.ts'
-import { EVERY_RULE } from '../report.ts'
+import { EVERY_RULE } from '../markdownlint/report.ts'
+import rules from '../markdownlint/rules.ts'
 
 /**
  * Running this package's rules over a string: the one home for how a rule is switched on

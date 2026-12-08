@@ -20,9 +20,9 @@ import * as fs from 'node:fs'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { stringList } from './sentences.ts'
-import { SPACING_NAMES } from './spacing.ts'
-import { BREAK_STYLE_NAMES } from './styles.ts'
+import { stringList } from '../prose/sentences.ts'
+import { SPACING_NAMES } from '../prose/spacing.ts'
+import { BREAK_STYLE_NAMES } from '../prose/styles.ts'
 
 /**
  * The candidates, by family, each family in markdownlint-cli2's own order — its two

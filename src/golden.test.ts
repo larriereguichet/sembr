@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { enforcing } from './fixtures/rules.ts'
 import { overLong, reflow, render } from './format.ts'
-import { STYLES, packsSentences } from './styles.ts'
+import { STYLES, packsSentences } from './prose/styles.ts'
 
 /**
  * **The golden harness: the formatter's whole output, frozen.**

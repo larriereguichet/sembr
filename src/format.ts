@@ -23,9 +23,9 @@ import {
   emphasisSpans,
   midLineEnds,
   sentencesOf,
-} from './sentences.ts'
-import type { Sentence, Span } from './sentences.ts'
-import { spaced } from './spacing.ts'
+} from './prose/sentences.ts'
+import type { Sentence, Span } from './prose/sentences.ts'
+import { spaced } from './prose/spacing.ts'
 
 /**
  * The settings: three numbers that decide where a line may break, and the one list that

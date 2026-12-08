@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { cleanupSandboxes, sandbox } from './fixtures/sandbox.ts'
+import { cleanupSandboxes, sandbox } from '../fixtures/sandbox.ts'
 
-const CLI = new URL('./cli.ts', import.meta.url).pathname
+const CLI = new URL('./sembr-format.ts', import.meta.url).pathname
 
 /**
  * The bin, run as a bin. Every case here is about argv and exit status, which is the

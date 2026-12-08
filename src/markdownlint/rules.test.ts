@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { applyFixes } from 'markdownlint'
 import { describe, expect, it } from 'vitest'
-import { check, enforcing, fix } from './fixtures/rules.ts'
-import { render } from './format.ts'
+import { check, enforcing, fix } from '../fixtures/rules.ts'
+import { render } from '../format.ts'
 
 const NBSP = ' '
 const THIN_NBSP = ' '
@@ -172,8 +172,8 @@ describe('corpus', () => {
   //
   // One language per file, which is what makes an *absence* assertable: a single
   // mixed document can say where a rule fires, never where it must not.
-  const english = readFileSync(new URL('./fixtures/corpus.md', import.meta.url), 'utf8')
-  const french = readFileSync(new URL('./fixtures/corpus.fr.md', import.meta.url), 'utf8')
+  const english = readFileSync(new URL('../fixtures/corpus.md', import.meta.url), 'utf8')
+  const french = readFileSync(new URL('../fixtures/corpus.fr.md', import.meta.url), 'utf8')
   /** Named, because a loop over both reports a failing test and not a failing fixture. */
   const both: [string, string][] = [
     ['corpus.md', english],

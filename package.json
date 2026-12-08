@@ -7,8 +7,8 @@
   "main": "src/index.ts",
   "exports": "./src/index.ts",
   "bin": {
-    "sembr-format": "src/cli.ts",
-    "sembr-report": "src/report-cli.ts"
+    "sembr-format": "src/cli/sembr-format.ts",
+    "sembr-report": "src/cli/sembr-report.ts"
   },
   "files": ["src", "!src/**/*.test.ts", "!src/fixtures", "README.md", "LICENSE"],
   "keywords": [
@@ -32,7 +32,7 @@
     "test": "vitest run",
     "lint": "tsc && biome check . && markdownlint-cli2 \"**/*.md\"",
     "lint:fix": "biome check --write . && markdownlint-cli2 --fix \"**/*.md\"",
-    "format": "node src/cli.ts"
+    "format": "node src/cli/sembr-format.ts"
   },
   "dependencies": {
     "markdownlint-rule-helpers": "^0.31.0",

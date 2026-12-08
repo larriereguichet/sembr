@@ -13,7 +13,7 @@
  * this.
  */
 import { lint } from 'markdownlint/promise'
-import rules from './index.ts'
+import rules from './rules.ts'
 
 /**
  * Every rule on, and nothing else — markdownlint's own defaults are not the subject.

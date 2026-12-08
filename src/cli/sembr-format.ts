@@ -16,11 +16,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { columnOf, configuredGeometry } from './config.ts'
-import type { Geometry as ConfiguredGeometry } from './config.ts'
-import { DEFAULTS, overLong, reflow, render } from './format.ts'
-import type { Options } from './format.ts'
-import { STYLES, isStyle, packsSentences } from './styles.ts'
+import { DEFAULTS, overLong, reflow, render } from '../format.ts'
+import type { Options } from '../format.ts'
+import { columnOf, configuredGeometry } from '../markdownlint/config.ts'
+import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts'
+import { STYLES, isStyle, packsSentences } from '../prose/styles.ts'
 
 /**
  * What one directory settles for this run: what the engine is told, plus where the numbers

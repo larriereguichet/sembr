@@ -28,7 +28,7 @@ if (files.length === 0 || files.some((a) => a === '-h' || a === '--help')) {
  * pnpm's strict layout, cannot resolve the transitive copy; without this they got Node's
  * `ERR_MODULE_NOT_FOUND` and no hint of what to install.
  */
-const { report } = await import('./report.ts').catch((error) => {
+const { report } = await import('../markdownlint/report.ts').catch((error) => {
   const missing = error?.code === 'ERR_MODULE_NOT_FOUND'
   console.error(
     missing

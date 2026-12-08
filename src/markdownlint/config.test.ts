@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { GIT, cleanupSandboxes, sandbox } from '../fixtures/sandbox.ts'
 import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf, styleOf } from './config.ts'
-import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox.ts'
 
 const CLI2 = (ceiling: number) =>
   `export default { config: { MD013: { line_length: ${ceiling} } } }\n`
