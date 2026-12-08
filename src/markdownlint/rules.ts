@@ -12,27 +12,27 @@
  * Plain `.mjs`: markdownlint loads the module directly, so a rule that needed a
  * build step would make linting depend on compiling.
  */
-import type { MicromarkToken, Rule, RuleOnError, RuleParams } from 'markdownlint'
+import type { MicromarkToken, Rule, RuleOnError, RuleParams } from 'markdownlint';
 // @ts-expect-error — `markdownlint-rule-helpers` ships no declarations.
-import { filterByTypes } from 'markdownlint-rule-helpers/micromark'
+import { filterByTypes } from 'markdownlint-rule-helpers/micromark';
 import {
   BOUNDARY,
   DEFAULT_FUNCTION_WORDS,
   HARD_BREAK,
   LEADING_MARKUP,
-  ORPHAN_PUNCTUATION,
   midLineEnds,
+  ORPHAN_PUNCTUATION,
   stringList,
-} from '../prose/sentences.ts'
-import { OPENER, SPACING_NAMES, spacingEdits } from '../prose/spacing.ts'
-import { BREAK_STYLE_NAMES, STYLES, isStyle } from '../prose/styles.ts'
+} from '../prose/sentences.ts';
+import { OPENER, SPACING_NAMES, spacingEdits } from '../prose/spacing.ts';
+import { BREAK_STYLE_NAMES, isStyle, STYLES } from '../prose/styles.ts';
 
 /**
  * Blocks whose lines are not prose at all. Their content is skipped whole,
  * because a colon in a shell command or a table cell is not a typography
  * mistake.
  */
-const SKIPPED_BLOCKS = ['codeFenced', 'codeIndented', 'htmlFlow', 'table']
+const SKIPPED_BLOCKS = ['codeFenced', 'codeIndented', 'htmlFlow', 'table'];
 
 /**
  * Spans masked inside a line that is otherwise prose. `resource` is the
@@ -40,18 +40,10 @@ const SKIPPED_BLOCKS = ['codeFenced', 'codeIndented', 'htmlFlow', 'table']
  * and it is where a sentence can end. Except where that text is also the link's
  * key, which `linkKeys` reads apart.
  */
-const MASKED_SPANS = [
-  'codeText',
-  'resource',
-  'definition',
-  'reference',
-  'autolink',
-  'htmlText',
-  'image',
-]
+const MASKED_SPANS = ['codeText', 'resource', 'definition', 'reference', 'autolink', 'htmlText', 'image'];
 
 /** Filler that keeps every offset intact and carries no punctuation. */
-const FILLER = 'x'
+const FILLER = 'x';
 
 /**
  * The label spans that are a link's **key** rather than its prose.
@@ -69,20 +61,18 @@ const FILLER = 'x'
  * there would break the link by hand.
  */
 function linkKeys(tokens: MicromarkToken[]): MicromarkToken[] {
-  const keys: MicromarkToken[] = []
+  const keys: MicromarkToken[] = [];
   for (const link of filterByTypes(tokens, ['link']) as MicromarkToken[]) {
-    const states = link.children.find(
-      (child) => child.type === 'resource' || child.type === 'reference',
-    )
+    const states = link.children.find((child) => child.type === 'resource' || child.type === 'reference');
     // An inline link, or a full reference: the key is elsewhere and already masked.
-    if (states?.type === 'resource') continue
-    if (states?.children.some((child) => child.type === 'referenceString')) continue
+    if (states?.type === 'resource') continue;
+    if (states?.children.some((child) => child.type === 'referenceString')) continue;
     for (const label of link.children) {
-      if (label.type !== 'label') continue
-      keys.push(...label.children.filter((child) => child.type === 'labelText'))
+      if (label.type !== 'label') continue;
+      keys.push(...label.children.filter((child) => child.type === 'labelText'));
     }
   }
-  return keys
+  return keys;
 }
 
 /**
@@ -94,40 +84,32 @@ function linkKeys(tokens: MicromarkToken[]): MicromarkToken[] {
  * `fixInfo` needs.
  */
 function proseLines(params: RuleParams): (string | null)[] {
-  const tokens = params.parsers.micromark.tokens as MicromarkToken[]
-  const skipped = new Set<number>()
+  const tokens = params.parsers.micromark.tokens as MicromarkToken[];
+  const skipped = new Set<number>();
   for (const token of filterByTypes(tokens, SKIPPED_BLOCKS) as MicromarkToken[]) {
-    for (let line = token.startLine; line <= token.endLine; line++) skipped.add(line)
+    for (let line = token.startLine; line <= token.endLine; line++) skipped.add(line);
   }
-  const lines: (string | null)[] = params.lines.map((line, index) =>
-    skipped.has(index + 1) ? null : line,
-  )
-  for (const token of [
-    ...(filterByTypes(tokens, MASKED_SPANS) as MicromarkToken[]),
-    ...linkKeys(tokens),
-  ]) {
+  const lines: (string | null)[] = params.lines.map((line, index) => (skipped.has(index + 1) ? null : line));
+  for (const token of [...(filterByTypes(tokens, MASKED_SPANS) as MicromarkToken[]), ...linkKeys(tokens)]) {
     for (let line = token.startLine; line <= token.endLine; line++) {
-      const index = line - 1
-      const source = lines[index]
-      if (source === null || source === undefined) continue
-      const from = line === token.startLine ? token.startColumn - 1 : 0
-      const to = line === token.endLine ? token.endColumn - 1 : source.length
-      lines[index] = source.slice(0, from) + FILLER.repeat(to - from) + source.slice(to)
+      const index = line - 1;
+      const source = lines[index];
+      if (source === null || source === undefined) continue;
+      const from = line === token.startLine ? token.startColumn - 1 : 0;
+      const to = line === token.endLine ? token.endColumn - 1 : source.length;
+      lines[index] = source.slice(0, from) + FILLER.repeat(to - from) + source.slice(to);
     }
   }
-  return lines
+  return lines;
 }
 
 /** Walk the prose lines, giving each rule the masked text and the source. */
-function eachProseLine(
-  params: RuleParams,
-  visit: (masked: string, source: string, lineNumber: number) => void,
-): void {
-  const masked = proseLines(params)
+function eachProseLine(params: RuleParams, visit: (masked: string, source: string, lineNumber: number) => void): void {
+  const masked = proseLines(params);
   masked.forEach((line, index) => {
-    if (line === null || line.trim() === '') return
-    visit(line, params.lines[index] as string, index + 1)
-  })
+    if (line === null || line.trim() === '') return;
+    visit(line, params.lines[index] as string, index + 1);
+  });
 }
 
 const orphanPunctuation: Rule = {
@@ -137,18 +119,18 @@ const orphanPunctuation: Rule = {
   parser: 'micromark',
   function: (params: RuleParams, onError: RuleOnError) => {
     eachProseLine(params, (masked, source, lineNumber) => {
-      const prefix = LEADING_MARKUP.exec(masked)?.[0].length ?? 0
-      const character = masked[prefix]
+      const prefix = LEADING_MARKUP.exec(masked)?.[0].length ?? 0;
+      const character = masked[prefix];
       if (character && ORPHAN_PUNCTUATION.includes(character)) {
         onError({
           lineNumber,
           detail: `The line opens on "${character}", so the break came one character too early`,
           context: source.trim().slice(0, 40),
-        })
+        });
       }
-    })
+    });
   },
-}
+};
 
 const nonBreakingSpace: Rule = {
   names: SPACING_NAMES,
@@ -170,16 +152,16 @@ const nonBreakingSpace: Rule = {
           // The character is `spacing.ts`'s to choose: re-deriving it here would let a
           // third one write differently through `--fix` than through the formatter.
           fixInfo: { editColumn: index + 1, deleteCount: 1, insertText: insert },
-        })
+        });
       }
-    })
+    });
   },
-}
+};
 
 /** What a wrapped line has to repeat to stay in the same block. */
 function continuationPrefix(source: string): string {
-  const [, quote = '', bullet = ''] = LEADING_MARKUP.exec(source) ?? []
-  return quote + ' '.repeat(bullet.length)
+  const [, quote = '', bullet = ''] = LEADING_MARKUP.exec(source) ?? [];
+  return quote + ' '.repeat(bullet.length);
 }
 
 /**
@@ -207,13 +189,13 @@ const breakStyle: Rule = {
   function: (params: RuleParams, onError: RuleOnError) => {
     // An unknown style is a typo in a configuration that decides how a whole tree gets
     // written, so it is reported rather than silently treated as the default.
-    const style = params.config.style ?? STYLES.SENTENCE_PER_LINE
+    const style = params.config.style ?? STYLES.SENTENCE_PER_LINE;
     if (!isStyle(style)) {
       onError({
         lineNumber: 1,
         detail: `Unknown style "${style}": expected ${Object.values(STYLES).join(' or ')}`,
-      })
-      return
+      });
+      return;
     }
     if (style === STYLES.SEMANTIC_BREAKS) {
       // **This rule cannot judge that doctrine, and says so by accepting.** Deciding
@@ -240,16 +222,16 @@ const breakStyle: Rule = {
         onError({
           lineNumber: 1,
           detail: `Style "${style}" does not gate yet: drop line_length and let sembr-format enforce it`,
-        })
+        });
       }
-      return
+      return;
     }
     // Mid-line sentence ends come from `midLineEnds` — the same predicate the
     // formatter's self-check uses, over `sentencesOf` with the configured
     // abbreviations and the shared stitching, so a line the formatter emits is a
     // line this rule accepts. The default list is English-plus-French;
     // `abbreviations` adds to it rather than replacing it.
-    const extra = stringList(params.config.abbreviations) ?? []
+    const extra = stringList(params.config.abbreviations) ?? [];
     // **The lines the formatter would touch, asked positively.** This subtracted
     // `atxHeading` from the prose lines by hand, which is an attempt to name the
     // formatter's paragraph set and misses at one seam: a *setext* heading
@@ -258,15 +240,15 @@ const breakStyle: Rule = {
     // `--fix` was the only way out, and the lockstep this package is organised around was
     // a coincidence there. Asking micromark for `paragraph` gives exactly the formatter's
     // set, verified on a document holding both heading styles.
-    const paragraphs = new Set()
+    const paragraphs = new Set();
     for (const token of filterByTypes(params.parsers.micromark.tokens, ['paragraph'])) {
-      for (let line = token.startLine; line <= token.endLine; line++) paragraphs.add(line)
+      for (let line = token.startLine; line <= token.endLine; line++) paragraphs.add(line);
     }
 
     eachProseLine(params, (masked, source, lineNumber) => {
       // Only a paragraph: a heading is one unit and cannot be split, whatever
       // punctuation it holds, and the formatter leaves everything else alone too.
-      if (!paragraphs.has(lineNumber)) return
+      if (!paragraphs.has(lineNumber)) return;
       for (const { end, gap } of midLineEnds(masked, extra)) {
         onError({
           lineNumber,
@@ -277,14 +259,14 @@ const breakStyle: Rule = {
             deleteCount: gap.length,
             insertText: `\n${continuationPrefix(source)}`,
           },
-        })
+        });
         // One break per pass: the columns after it belong to a line that does
         // not exist yet, and `--fix` will come round again.
-        return
+        return;
       }
-    })
+    });
   },
-}
+};
 
 const splitInlineSpan: Rule = {
   names: ['SEMBR004', 'sembr-split-inline-span'],
@@ -293,15 +275,15 @@ const splitInlineSpan: Rule = {
   parser: 'micromark',
   function: (params: RuleParams, onError: RuleOnError) => {
     for (const token of filterByTypes(params.parsers.micromark.tokens, ['codeText'])) {
-      if (token.startLine === token.endLine) continue
+      if (token.startLine === token.endLine) continue;
       onError({
         lineNumber: token.startLine,
         detail: 'The code span continues on the next line: it survives rendering, not a search',
         context: params.lines[token.startLine - 1].trim().slice(0, 40),
-      })
+      });
     }
   },
-}
+};
 
 /**
  * The function-word tell: a line that ends on an article, a preposition, a conjunction or
@@ -333,24 +315,24 @@ const columnChosenBreak: Rule = {
   tags: ['sembr-measure'],
   parser: 'micromark',
   function: (params: RuleParams, onError: RuleOnError) => {
-    const extra = stringList(params.config.function_words) ?? []
-    const words = new Set([...DEFAULT_FUNCTION_WORDS, ...extra].map((w) => w.toLowerCase()))
+    const extra = stringList(params.config.function_words) ?? [];
+    const words = new Set([...DEFAULT_FUNCTION_WORDS, ...extra].map((w) => w.toLowerCase()));
     // A paragraph's last line ends because the paragraph does, not because anything chose
     // to break there.
-    const ends = new Set()
-    const inside = new Set()
+    const ends = new Set();
+    const inside = new Set();
     for (const token of filterByTypes(params.parsers.micromark.tokens, ['paragraph'])) {
-      ends.add(token.endLine)
-      for (let line = token.startLine; line <= token.endLine; line++) inside.add(line)
+      ends.add(token.endLine);
+      for (let line = token.startLine; line <= token.endLine; line++) inside.add(line);
     }
     eachProseLine(params, (masked, source, lineNumber) => {
-      if (!inside.has(lineNumber) || ends.has(lineNumber)) return
+      if (!inside.has(lineNumber) || ends.has(lineNumber)) return;
       // A hard line break is the author's break, not the column's — and `format` keeps it,
       // so a tell reported here could never be cleared by a reflow.
-      if (HARD_BREAK.test(source)) return
+      if (HARD_BREAK.test(source)) return;
       // Punctuation makes it a boundary, and the tell does not apply there. Read on the
       // masked line, so a full stop inside a code span is not mistaken for one.
-      if (BOUNDARY.test(masked.trimEnd())) return
+      if (BOUNDARY.test(masked.trimEnd())) return;
       // **Emphasis markers come off the word, and nothing else does.** `MASKED_SPANS`
       // carries no `emphasis` and no `strong` — emphasis is prose, and a sentence can end
       // inside it — so a line ending on `*and*` always had its word here and the tell was
@@ -360,24 +342,18 @@ const columnChosenBreak: Rule = {
       // The backtick stays on, and that is what keeps the reading masked: a code span is
       // already filler by here, and `` `the` `` at a line end is a technical token and not
       // the word it spells. Every decision in this rule set is taken on the masked line.
-      const last = masked.trimEnd().split(/\s+/).pop() ?? ''
-      const word = last.replace(/^[*_]+|[*_]+$/g, '')
-      if (!words.has(word.toLowerCase())) return
+      const last = masked.trimEnd().split(/\s+/).pop() ?? '';
+      const word = last.replace(/^[*_]+|[*_]+$/g, '');
+      if (!words.has(word.toLowerCase())) return;
       onError({
         lineNumber,
         detail: `The line ends on "${word}", where no clause ends`,
         context: source.trimEnd().slice(-40),
-      })
-    })
+      });
+    });
   },
-}
+};
 
-const rules: Rule[] = [
-  orphanPunctuation,
-  nonBreakingSpace,
-  breakStyle,
-  splitInlineSpan,
-  columnChosenBreak,
-]
+const rules: Rule[] = [orphanPunctuation, nonBreakingSpace, breakStyle, splitInlineSpan, columnChosenBreak];
 
-export default rules
+export default rules;

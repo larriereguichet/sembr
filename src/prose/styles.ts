@@ -20,14 +20,13 @@
 export const STYLES = {
   SENTENCE_PER_LINE: 'one-sentence-per-line',
   SEMANTIC_BREAKS: 'semantic-breaks-only',
-} as const
+} as const;
 
 /** A doctrine this package implements, which is one of exactly two strings. */
-export type Style = (typeof STYLES)[keyof typeof STYLES]
+export type Style = (typeof STYLES)[keyof typeof STYLES];
 
 /** Whether a configured or typed value names a doctrine this package implements. */
-export const isStyle = (value: unknown): value is Style =>
-  Object.values<string>(STYLES).includes(value as string)
+export const isStyle = (value: unknown): value is Style => Object.values<string>(STYLES).includes(value as string);
 
 /**
  * The geometric permission a doctrine grants: whether two whole sentences may share a line.
@@ -44,7 +43,7 @@ export const isStyle = (value: unknown): value is Style =>
  * anything; one that demands a doctrine would need a cast at the only call site that
  * matters.
  */
-export const packsSentences = (style: unknown): boolean => style === STYLES.SEMANTIC_BREAKS
+export const packsSentences = (style: unknown): boolean => style === STYLES.SEMANTIC_BREAKS;
 
 /**
  * `SEMBR003`'s names, in markdownlint's order: the identifier, an alias naming the
@@ -52,4 +51,4 @@ export const packsSentences = (style: unknown): boolean => style === STYLES.SEMA
  * old alias — kept so a configuration written against 0.3.0 still resolves, the way
  * `MD025` carries both `single-title` and `single-h1`.
  */
-export const BREAK_STYLE_NAMES = ['SEMBR003', 'sembr-break-style', 'sembr-one-sentence-per-line']
+export const BREAK_STYLE_NAMES = ['SEMBR003', 'sembr-break-style', 'sembr-one-sentence-per-line'];

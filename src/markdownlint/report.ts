@@ -12,8 +12,8 @@
  * is derived from `rules`, so a rule added later is counted without touching
  * this.
  */
-import { lint } from 'markdownlint/promise'
-import rules from './rules.ts'
+import { lint } from 'markdownlint/promise';
+import rules from './rules.ts';
 
 /**
  * Every rule on, and nothing else — markdownlint's own defaults are not the subject.
@@ -24,23 +24,23 @@ import rules from './rules.ts'
  * two obvious ones.
  */
 /** How often each rule fired, by identifier. */
-export type Counts = Record<string, number>
+export type Counts = Record<string, number>;
 
 /**
  * What the report answers: a row per file that reported anything, in **the caller's**
  * order, plus the totals and the denominator the caller prints.
  */
 export type Report = {
-  files: { file: string; counts: Counts; total: number }[]
-  checked: number
-  totals: Counts
-  total: number
-}
+  files: { file: string; counts: Counts; total: number }[];
+  checked: number;
+  totals: Counts;
+  total: number;
+};
 
 export const EVERY_RULE = {
   default: false,
   ...Object.fromEntries(rules.map((rule) => [rule.names[0], true])),
-}
+};
 
 /**
  * Count what each rule reports, per file and in total.
@@ -57,7 +57,7 @@ export const EVERY_RULE = {
  * }>}
  */
 export async function report(files: readonly string[]): Promise<Report> {
-  if (files.length === 0) return { files: [], checked: 0, totals: {}, total: 0 }
+  if (files.length === 0) return { files: [], checked: 0, totals: {}, total: 0 };
   // **`noInlineConfig`, or the configuration comes back in by the other door.** `lint()`
   // reads nothing from the filesystem, which is the point, but it honours configuration
   // written in the document — `markdownlint-configure-file`, `markdownlint-disable`,
@@ -71,28 +71,28 @@ export async function report(files: readonly string[]): Promise<Report> {
     customRules: rules,
     config: EVERY_RULE,
     noInlineConfig: true,
-  })
+  });
 
-  const totals: Counts = {}
-  const perFile: Report['files'] = []
+  const totals: Counts = {};
+  const perFile: Report['files'] = [];
   // **The caller's order, not the result object's.** `lint()` reads the files concurrently
   // and keys its answer in completion order, which flips between runs — measured, one run in
   // three on two files. A report is read next to the last one, so its rows have to come back
   // in the order they were asked for. Duplicates are dropped here too: the result is keyed by
   // path, so a path given twice would otherwise be counted twice against one linted file.
-  const seen = new Set<string>()
+  const seen = new Set<string>();
   for (const file of files) {
-    if (seen.has(file)) continue
-    seen.add(file)
-    const errors = results[file] ?? []
-    if (errors.length === 0) continue
-    const counts: Counts = {}
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const errors = results[file] ?? [];
+    if (errors.length === 0) continue;
+    const counts: Counts = {};
     for (const error of errors) {
-      const rule = error.ruleNames[0] as string
-      counts[rule] = (counts[rule] ?? 0) + 1
-      totals[rule] = (totals[rule] ?? 0) + 1
+      const rule = error.ruleNames[0] as string;
+      counts[rule] = (counts[rule] ?? 0) + 1;
+      totals[rule] = (totals[rule] ?? 0) + 1;
     }
-    perFile.push({ file, counts, total: errors.length })
+    perFile.push({ file, counts, total: errors.length });
   }
   return {
     files: perFile,
@@ -101,5 +101,5 @@ export async function report(files: readonly string[]): Promise<Report> {
     checked: seen.size,
     totals,
     total: Object.values(totals).reduce((sum, n) => sum + n, 0),
-  }
+  };
 }

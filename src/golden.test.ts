@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { enforcing } from './fixtures/rules.ts'
-import { overLong, reflow, render } from './format.ts'
-import { STYLES, packsSentences } from './prose/styles.ts'
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { enforcing } from './fixtures/rules.ts';
+import { overLong, reflow, render } from './format.ts';
+import { packsSentences, STYLES } from './prose/styles.ts';
 
 /**
  * **The golden harness: the formatter's whole output, frozen.**
@@ -52,14 +52,7 @@ import { STYLES, packsSentences } from './prose/styles.ts'
  * cost 519 lines to carry what ninety say. Written on purpose, it also *keeps* the residue
  * the harness counts, where a copy would have taken those lines with it.
  */
-const CORPUS = [
-  'corpus.md',
-  'corpus.fr.md',
-  'ddfc.fr.md',
-  'licence.md',
-  'harness/short.md',
-  'harness/structure.md',
-]
+const CORPUS = ['corpus.md', 'corpus.fr.md', 'ddfc.fr.md', 'licence.md', 'harness/short.md', 'harness/structure.md'];
 
 /**
  * The runs: both doctrines at the shipped ceiling and both at 60 columns, where the
@@ -86,7 +79,7 @@ const RUNS = [
   ...run,
   key: `${run.width}-${run.style}`,
   packSentences: packsSentences(run.style),
-}))
+}));
 
 /**
  * Prose lines the formatter left over the width — measured 2026-12-08, and the number this
@@ -112,26 +105,26 @@ const RESIDUE: Record<string, number> = {
   'structure.md.100-semantic-breaks-only': 1,
   'structure.md.60-one-sentence-per-line': 2,
   'structure.md.60-semantic-breaks-only': 2,
-}
+};
 
 /** A golden is named for its fixture alone, the corpus holding one directory of paths. */
-const golden = (name: string, key: string) => `${name.split('/').pop()}.${key}`
+const golden = (name: string, key: string) => `${name.split('/').pop()}.${key}`;
 
 describe('the golden corpus', () => {
   for (const name of CORPUS) {
     for (const run of RUNS) {
       it(`${name} at ${run.key}`, async () => {
-        const original = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
-        const { text, prose } = reflow(original, run)
+        const original = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+        const { text, prose } = reflow(original, run);
 
-        await expect(text).toMatchFileSnapshot(`./fixtures/golden/${golden(name, run.key)}`)
+        await expect(text).toMatchFileSnapshot(`./fixtures/golden/${golden(name, run.key)}`);
 
-        expect(render(text)).toBe(render(original))
+        expect(render(text)).toBe(render(original));
 
-        expect(await enforcing(text, run.style)).toHaveLength(0)
+        expect(await enforcing(text, run.style)).toHaveLength(0);
 
-        expect(overLong(text, prose, run.width)).toBe(RESIDUE[golden(name, run.key)] ?? 0)
-      })
+        expect(overLong(text, prose, run.width)).toBe(RESIDUE[golden(name, run.key)] ?? 0);
+      });
     }
   }
 
@@ -143,12 +136,12 @@ describe('the golden corpus', () => {
    * lingers — passing for ever, since no test names it any more.
    */
   it('keeps no golden file an orphan', async () => {
-    const { existsSync, readdirSync } = await import('node:fs')
-    const directory = new URL('./fixtures/golden', import.meta.url)
-    const expected = new Set(CORPUS.flatMap((n) => RUNS.map((run) => golden(n, run.key))))
+    const { existsSync, readdirSync } = await import('node:fs');
+    const directory = new URL('./fixtures/golden', import.meta.url);
+    const expected = new Set(CORPUS.flatMap((n) => RUNS.map((run) => golden(n, run.key))));
     // A directory that is not there yet holds no orphan either, and that is the state a
     // cold regeneration passes through: the files are flushed after the run.
-    const found = existsSync(directory) ? readdirSync(directory) : []
-    expect(found.filter((file) => !expected.has(file))).toEqual([])
-  })
-})
+    const found = existsSync(directory) ? readdirSync(directory) : [];
+    expect(found.filter((file) => !expected.has(file))).toEqual([]);
+  });
+});

@@ -10,7 +10,13 @@
     "sembr-format": "src/cli/sembr-format.ts",
     "sembr-report": "src/cli/sembr-report.ts"
   },
-  "files": ["src", "!src/**/*.test.ts", "!src/fixtures", "README.md", "LICENSE"],
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/fixtures",
+    "README.md",
+    "LICENSE"
+  ],
   "keywords": [
     "markdownlint",
     "markdownlint-rule",
@@ -41,7 +47,8 @@
     "sentence-splitter": "^5.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
+    "@biomejs/biome": "^2.5.14",
+    "@larriereguichet/biome-config": "3.0.0",
     "@types/node": "^26.6.11",
     "markdownlint": "^0.40.0",
     "markdownlint-cli2": "^0.22.1",

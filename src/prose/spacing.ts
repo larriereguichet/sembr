@@ -21,7 +21,7 @@
  * `config.ts` matches them to read whether a repository has turned the substitution off
  * and a regex copied there is what drifted when `SEMBR003` gained an alias.
  */
-export const SPACING_NAMES = ['SEMBR002', 'sembr-non-breaking-space']
+export const SPACING_NAMES = ['SEMBR002', 'sembr-non-breaking-space'];
 
 /**
  * One space this typography forbids: where it is, what replaces it, and which mark asked.
@@ -30,27 +30,27 @@ export const SPACING_NAMES = ['SEMBR002', 'sembr-non-breaking-space']
  * `insertText`, the mark its message — and `format` reads the first two. Named so the
  * two consumers cannot come to disagree about the shape they read.
  */
-export type SpacingEdit = { index: number; insert: string; mark: string }
+export type SpacingEdit = { index: number; insert: string; mark: string };
 
 /** The two spaces French typography distinguishes, named so they stay visible. */
-export const NBSP = '\u00a0'
-export const THIN_NBSP = '\u202f'
+export const NBSP = '\u00a0';
+export const THIN_NBSP = '\u202f';
 
 /**
  * The marks that want a non-breaking space before them, and the one that wants it after.
  * Stated once and interpolated, because every regex here has to agree about the set: a
  * mark added to one pattern and not another makes the two readings contradict each other.
  */
-const MARKS = ';:!?%»'
-export const OPENER = '«'
+const MARKS = ';:!?%»';
+export const OPENER = '«';
 
 /** The subset of `MARKS` that takes a thin space; the rest take a full one. */
-const THIN = ';!?%'
+const THIN = ';!?%';
 
 /** An ordinary space before a mark, and one after the opener. Two scans on purpose: a
  * single alternation would consume `« ;` once and report one of its two spaces. */
-const BEFORE_MARK = new RegExp(` ([${MARKS}])`, 'g')
-const AFTER_OPENER = new RegExp(`${OPENER} `, 'g')
+const BEFORE_MARK = new RegExp(` ([${MARKS}])`, 'g');
+const AFTER_OPENER = new RegExp(`${OPENER} `, 'g');
 
 /**
  * Every ordinary space in `text` that French typography forbids, left to right.
@@ -61,7 +61,7 @@ const AFTER_OPENER = new RegExp(`${OPENER} `, 'g')
  * not typography.
  */
 export function spacingEdits(text: string): SpacingEdit[] {
-  const edits: SpacingEdit[] = []
+  const edits: SpacingEdit[] = [];
   // An ordinary space before these is wrong in French (the line may break there) and does
   // not occur in English, so one rule serves both languages.
   for (const match of text.matchAll(BEFORE_MARK)) {
@@ -69,19 +69,19 @@ export function spacingEdits(text: string): SpacingEdit[] {
       index: match.index,
       insert: THIN.includes(match[1]) ? THIN_NBSP : NBSP,
       mark: match[1],
-    })
+    });
   }
   for (const match of text.matchAll(AFTER_OPENER)) {
-    edits.push({ index: match.index + 1, insert: NBSP, mark: OPENER })
+    edits.push({ index: match.index + 1, insert: NBSP, mark: OPENER });
   }
   // **One space, one edit.** A space in `« !` is both after the opener and before a mark,
   // so the two scans each claim it: `spaced` then wrote two characters where the source
   // had one, and the rule handed `markdownlint --fix` two `fixInfo` with the same
   // `editColumn` to resolve. The mark's reading wins, being the one that states a width —
   // `THIN` is a property of the mark — and it is first because `BEFORE_MARK` runs first.
-  const claimed = new Map<number, SpacingEdit>()
-  for (const edit of edits) if (!claimed.has(edit.index)) claimed.set(edit.index, edit)
-  return [...claimed.values()].sort((a, b) => a.index - b.index)
+  const claimed = new Map<number, SpacingEdit>();
+  for (const edit of edits) if (!claimed.has(edit.index)) claimed.set(edit.index, edit);
+  return [...claimed.values()].sort((a, b) => a.index - b.index);
 }
 
 /**
@@ -94,13 +94,13 @@ export function spacingEdits(text: string): SpacingEdit[] {
  * so a caller masking emphasis would miss what the rule reports.
  */
 export function spaced(text: string, view: string): string {
-  const edits = spacingEdits(view)
-  if (edits.length === 0) return text
-  let out = ''
-  let cursor = 0
+  const edits = spacingEdits(view);
+  if (edits.length === 0) return text;
+  let out = '';
+  let cursor = 0;
   for (const { index, insert } of edits) {
-    out += text.slice(cursor, index) + insert
-    cursor = index + 1
+    out += text.slice(cursor, index) + insert;
+    cursor = index + 1;
   }
-  return out + text.slice(cursor)
+  return out + text.slice(cursor);
 }

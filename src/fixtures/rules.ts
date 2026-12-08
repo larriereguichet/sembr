@@ -1,7 +1,7 @@
-import { applyFixes } from 'markdownlint'
-import { lint } from 'markdownlint/promise'
-import { EVERY_RULE } from '../markdownlint/report.ts'
-import rules from '../markdownlint/rules.ts'
+import { applyFixes } from 'markdownlint';
+import { lint } from 'markdownlint/promise';
+import { EVERY_RULE } from '../markdownlint/report.ts';
+import rules from '../markdownlint/rules.ts';
 
 /**
  * Running this package's rules over a string: the one home for how a rule is switched on
@@ -19,13 +19,13 @@ export async function check(rule: string, markdown: string, config: Record<strin
     strings: { doc: markdown },
     customRules: rules,
     config: { default: false, [rule]: Object.keys(config).length > 0 ? config : true },
-  })
-  return results.doc
+  });
+  return results.doc;
 }
 
 /** Run one rule and apply every fix it offers, as `--fix` would. */
 export async function fix(rule: string, markdown: string) {
-  return applyFixes(markdown, await check(rule, markdown))
+  return applyFixes(markdown, await check(rule, markdown));
 }
 
 /**
@@ -49,8 +49,8 @@ export async function enforcing(markdown: string, style?: string) {
     strings: { doc: markdown },
     customRules: rules,
     config: { default: false, sembr: true, ...(style ? { SEMBR003: { style } } : {}) },
-  })
-  return results.doc
+  });
+  return results.doc;
 }
 
 /**
@@ -62,8 +62,8 @@ export async function enforcing(markdown: string, style?: string) {
  * smaller set still passes.
  */
 export async function tally(markdown: string) {
-  const results = await lint({ strings: { doc: markdown }, customRules: rules, config: EVERY_RULE })
-  const counts: Record<string, number> = {}
-  for (const { ruleNames } of results.doc) counts[ruleNames[0]] = (counts[ruleNames[0]] ?? 0) + 1
-  return counts
+  const results = await lint({ strings: { doc: markdown }, customRules: rules, config: EVERY_RULE });
+  const counts: Record<string, number> = {};
+  for (const { ruleNames } of results.doc) counts[ruleNames[0]] = (counts[ruleNames[0]] ?? 0) + 1;
+  return counts;
 }

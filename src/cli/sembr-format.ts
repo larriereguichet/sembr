@@ -13,14 +13,14 @@
  * count is close to MD013's and not the same. `config.ts` says why the number is read
  * rather than typed again.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { parseArgs } from 'node:util'
-import { DEFAULTS, overLong, reflow, render } from '../format.ts'
-import type { Options } from '../format.ts'
-import { columnOf, configuredGeometry } from '../markdownlint/config.ts'
-import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts'
-import { STYLES, isStyle, packsSentences } from '../prose/styles.ts'
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import type { Options } from '../format.ts';
+import { DEFAULTS, overLong, reflow, render } from '../format.ts';
+import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts';
+import { columnOf, configuredGeometry } from '../markdownlint/config.ts';
+import { isStyle, packsSentences, STYLES } from '../prose/styles.ts';
 
 /**
  * What one directory settles for this run: what the engine is told, plus where the numbers
@@ -32,11 +32,11 @@ import { STYLES, isStyle, packsSentences } from '../prose/styles.ts'
  * the two numbers this bin always settles are required.
  */
 type Geometry = Options & {
-  ceiling: number
-  width: number
-  from?: string | undefined
-  refusal?: string | undefined
-}
+  ceiling: number;
+  width: number;
+  from?: string | undefined;
+  refusal?: string | undefined;
+};
 
 const USAGE = `sembr-format [options] <file…>
 
@@ -53,7 +53,7 @@ Reflow Markdown files to semantic line breaks, in place.
   --help          this text
 
 A file is left untouched when the reflow would change the rendered document
-(SemBr rule 2). The exit status is 1 if any file was skipped, 2 on a bad option.`
+(SemBr rule 2). The exit status is 1 if any file was skipped, 2 on a bad option.`;
 
 /**
  * `parseArgs` hands back strings, and `Number('')` is `0` while `Number('12 lignes')` is
@@ -65,16 +65,16 @@ A file is left untouched when the reflow would change the rendered document
  * so the flag and the configuration cannot come to disagree about it.
  */
 function count<T extends number | undefined>(name: string, raw: unknown, fallback: T): number | T {
-  if (raw === undefined) return fallback
-  const value = columnOf(Number(raw))
+  if (raw === undefined) return fallback;
+  const value = columnOf(Number(raw));
   if (value === undefined) {
-    console.error(`sembr-format: --${name} wants a positive whole number, not "${raw}"`)
-    process.exit(2)
+    console.error(`sembr-format: --${name} wants a positive whole number, not "${raw}"`);
+    process.exit(2);
   }
-  return value
+  return value;
 }
 
-const { values, positionals: files } = parse()
+const { values, positionals: files } = parse();
 
 /** Strict on purpose: an unknown option, or one missing its value, is a typo in a
  * command about to rewrite files — so neither is read as "no files given". */
@@ -89,24 +89,24 @@ function parse() {
         help: { type: 'boolean', short: 'h' },
       },
       allowPositionals: true,
-    })
+    });
   } catch (error) {
-    console.error(`sembr-format: ${(error as Error).message}\n\n${USAGE}`)
-    process.exit(2)
+    console.error(`sembr-format: ${(error as Error).message}\n\n${USAGE}`);
+    process.exit(2);
   }
 }
 
 if (values.help) {
-  console.log(USAGE)
-  process.exit(0)
+  console.log(USAGE);
+  process.exit(0);
 }
 
 // No file is a refusal, not a success. `for (const f of [])` exits 0 over nothing,
 // which reads as "every file is clean" to a hook or a CI step — and that is how a
 // `xargs` that passed no argument, or a glob that matched nothing, goes unnoticed.
 if (files.length === 0) {
-  console.error(`sembr-format: no file given\n\n${USAGE}`)
-  process.exit(2)
+  console.error(`sembr-format: no file given\n\n${USAGE}`);
+  process.exit(2);
 }
 
 // The flags are validated once, up front: a bad value there is a typo in a command about
@@ -116,27 +116,25 @@ const asked = {
   width: count('width', values.width, undefined),
   minLine: count('min-line', values['min-line'], DEFAULTS.minLine),
   style: values.style,
-}
+};
 
 // The doctrine decides what the output looks like, so a typo in it is not a value to
 // shrug at — and unlike the numbers it has no safe reading to fall back on.
 if (asked.style !== undefined && !isStyle(asked.style)) {
-  console.error(
-    `sembr-format: --style "${asked.style}" is not one of ${Object.values(STYLES).join(', ')}`,
-  )
-  process.exit(2)
+  console.error(`sembr-format: --style "${asked.style}" is not one of ${Object.values(STYLES).join(', ')}`);
+  process.exit(2);
 }
 
 // A width the flags fully determine is the caller's doing, so a pair that disables the
 // tool is a misuse: refused up front, before a single file is read. A width that comes
 // from a configuration is that file's business instead, and handled per file below.
-const flagWidth = asked.width ?? asked.ceiling
+const flagWidth = asked.width ?? asked.ceiling;
 if (flagWidth !== undefined && asked.minLine >= flagWidth) {
   console.error(
     `sembr-format: --min-line ${asked.minLine} leaves no room under a width of ${flagWidth}, so no
 boundary could ever carry a break. Lower it, or raise the width.`,
-  )
-  process.exit(2)
+  );
+  process.exit(2);
 }
 
 /**
@@ -149,26 +147,26 @@ boundary could ever carry a break. Lower it, or raise the width.`,
  * — the drift this reading exists to prevent, in the one layout where the two disagree.
  * Cached by directory, since a batch is usually one.
  */
-const cache = new Map<string, Geometry>()
+const cache = new Map<string, Geometry>();
 async function geometryFor(file: string): Promise<Geometry> {
-  const dir = dirname(resolve(file))
-  let geometry = cache.get(dir)
+  const dir = dirname(resolve(file));
+  let geometry = cache.get(dir);
   if (geometry === undefined) {
-    geometry = geometryIn(await configuredGeometry(dir))
-    cache.set(dir, geometry)
+    geometry = geometryIn(await configuredGeometry(dir));
+    cache.set(dir, geometry);
     // **Warned on the miss, because the warning qualifies a geometry and not a file.**
     // Per file it printed four times over four files, and would print forty-two over the
     // `xargs -0 sembr-format` batch this tool is built for, drowning the per-file report
     // it exists to qualify. A refusal is the other way round — thrown below, once per
     // file, because each file is then skipped and named.
-    warnIfNarrow(geometry)
+    warnIfNarrow(geometry);
   }
   // Thrown, not returned: the loop's own `catch` already prints `file: message` and counts
   // the file as skipped, so a second return shape made every caller test `.error` first
   // for byte-identical behaviour — and left this path, the only one a configuration can
   // reach, untested.
-  if (geometry.refusal !== undefined) throw new Error(geometry.refusal)
-  return geometry
+  if (geometry.refusal !== undefined) throw new Error(geometry.refusal);
+  return geometry;
 }
 
 /**
@@ -177,22 +175,21 @@ async function geometryFor(file: string): Promise<Geometry> {
  * so the two cannot be the same statement.
  */
 function geometryIn(settled: ConfiguredGeometry | undefined): Geometry {
-  const configured = asked.ceiling === undefined ? settled?.ceiling : undefined
-  const ceiling = asked.ceiling ?? configured ?? DEFAULTS.width
-  const width = asked.width ?? ceiling
+  const configured = asked.ceiling === undefined ? settled?.ceiling : undefined;
+  const ceiling = asked.ceiling ?? configured ?? DEFAULTS.width;
+  const width = asked.width ?? ceiling;
   // The doctrine comes from the same configuration as the column, and for the same
   // reason: `SEMBR003` reads it there, so stating it on this command line as well would
   // let the formatter and the rule drift into obeying different doctrines.
-  const style = asked.style ?? settled?.style ?? STYLES.SENTENCE_PER_LINE
+  const style = asked.style ?? settled?.style ?? STYLES.SENTENCE_PER_LINE;
   // The provenance goes in the message because the reader this reaches is the one who
   // typed neither number: an MD013 stating 40 takes the default `minLine` of 30.
   //
   // **Each reading carries its own, because a configuration may state a doctrine and no
   // column, or the reverse.** Derived from the column, the style's refusal dropped the
   // file name in exactly the case where the reader has no other way to find it.
-  const from = configured === undefined ? undefined : settled?.from
-  const styleFrom =
-    asked.style === undefined && settled?.style !== undefined ? settled.from : undefined
+  const from = configured === undefined ? undefined : settled?.from;
+  const styleFrom = asked.style === undefined && settled?.style !== undefined ? settled.from : undefined;
   return {
     ceiling,
     width,
@@ -209,11 +206,11 @@ function geometryIn(settled: ConfiguredGeometry | undefined): Geometry {
     spacing: settled?.spacing,
     from,
     refusal: refusalOf({ style, width, from, styleFrom, unreadable: settled?.unreadable }),
-  }
+  };
 }
 
 /** ` (from <file>)`, or nothing when the value was typed rather than read. */
-const said = (from: string | undefined) => (from === undefined ? '' : ` (from ${from})`)
+const said = (from: string | undefined) => (from === undefined ? '' : ` (from ${from})`);
 
 /**
  * Why this geometry cannot be used, if it cannot.
@@ -237,31 +234,31 @@ function refusalOf({
   styleFrom,
   unreadable,
 }: {
-  style: string | false
-  width: number
-  from: string | undefined
-  styleFrom: string | undefined
-  unreadable: string | undefined
+  style: string | false;
+  width: number;
+  from: string | undefined;
+  styleFrom: string | undefined;
+  unreadable: string | undefined;
 }): string | undefined {
   // The column and the doctrine are the only two things a configuration states that have
   // no safe default, so a caller who typed both has left nothing for the file to settle:
   // refusing then would be a refusal with no subject.
   if (unreadable !== undefined && (asked.ceiling === undefined || asked.style === undefined)) {
-    return `${unreadable} cannot be parsed, so nothing settles the column or the doctrine`
+    return `${unreadable} cannot be parsed, so nothing settles the column or the doctrine`;
   }
   // Before `isStyle`, which would report it as a style named "false": the configuration
   // did not misspell a doctrine, it asked for none, and nothing here may pick one.
   if (style === false) {
-    return `the break doctrine is turned off${said(styleFrom)}, so there is none to apply`
+    return `the break doctrine is turned off${said(styleFrom)}, so there is none to apply`;
   }
   if (!isStyle(style)) {
-    const names = Object.values(STYLES).join(', ')
-    return `style "${style}"${said(styleFrom)} is not one of ${names}`
+    const names = Object.values(STYLES).join(', ');
+    return `style "${style}"${said(styleFrom)} is not one of ${names}`;
   }
   if (asked.minLine >= width) {
-    return `--min-line ${asked.minLine} leaves no room under a width of ${width}${said(from)}`
+    return `--min-line ${asked.minLine} leaves no room under a width of ${width}${said(from)}`;
   }
-  return undefined
+  return undefined;
 }
 
 /**
@@ -274,37 +271,41 @@ function warnIfNarrow({
   width,
   from,
   refusal,
-}: { width: number; from?: string | undefined; refusal?: string | undefined }): void {
-  if (refusal !== undefined || asked.minLine * 2 <= width) return
+}: {
+  width: number;
+  from?: string | undefined;
+  refusal?: string | undefined;
+}): void {
+  if (refusal !== undefined || asked.minLine * 2 <= width) return;
   console.error(
     `sembr-format: warning — --min-line ${asked.minLine} against a width of ${width}${said(from)} leaves ${width - asked.minLine} columns to hunt for a boundary in.`,
-  )
+  );
 }
 
-let skipped = 0
+let skipped = 0;
 for (const file of files) {
   // One file's failure — unreadable, unwritable, or a reflow that changes the
   // render — is counted and skipped, never fatal, so a batch (a pre-commit hook
   // over the changed files) always processes every file. The read is not the
   // only thing that can throw: format/render and the write are inside too.
   try {
-    const geometry = await geometryFor(file)
-    if (geometry.from) console.log(`${file}: ceiling ${geometry.ceiling}, from ${geometry.from}`)
-    const source = readFileSync(file, 'utf8')
-    const { text: formatted, prose } = reflow(source, geometry)
+    const geometry = await geometryFor(file);
+    if (geometry.from) console.log(`${file}: ceiling ${geometry.ceiling}, from ${geometry.from}`);
+    const source = readFileSync(file, 'utf8');
+    const { text: formatted, prose } = reflow(source, geometry);
     if (render(formatted) !== render(source)) {
-      console.error(`${file}: REFUSED — the render changes`)
-      skipped++
-      continue
+      console.error(`${file}: REFUSED — the render changes`);
+      skipped++;
+      continue;
     }
-    if (formatted !== source) writeFileSync(file, formatted)
+    if (formatted !== source) writeFileSync(file, formatted);
     console.log(
       `${file}: ${source.split('\n').length} → ${formatted.split('\n').length} lines, ` +
         `${overLong(formatted, prose, geometry.ceiling)} over ${geometry.ceiling}`,
-    )
+    );
   } catch (error) {
-    console.error(`${file}: ${(error as Error).message}`)
-    skipped++
+    console.error(`${file}: ${(error as Error).message}`);
+    skipped++;
   }
 }
-process.exit(skipped > 0 ? 1 : 0)
+process.exit(skipped > 0 ? 1 : 0);

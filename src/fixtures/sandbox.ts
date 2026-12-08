@@ -1,11 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
 /**
  * Every directory handed out, for `cleanupSandboxes` to remove — some thirty per run
  * otherwise, and the fresh-per-call rule below rules out reusing one.
  */
-const handed = new Set<string>()
+const handed = new Set<string>();
 
 /**
  * Remove them. **Called explicitly by each test file, not registered here.** An
@@ -17,8 +18,8 @@ const handed = new Set<string>()
  * lifecycle is also invisible at the call site, where `sandbox()` reads as a pure factory.
  */
 export function cleanupSandboxes() {
-  for (const dir of handed) rmSync(dir, { recursive: true, force: true })
-  handed.clear()
+  for (const dir of handed) rmSync(dir, { recursive: true, force: true });
+  handed.clear();
 }
 
 /**
@@ -37,14 +38,14 @@ export function cleanupSandboxes() {
  * actually did.
  */
 export function sandbox(files: Record<string, string> = {}, prefix = 'sembr-'): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix))
-  handed.add(dir)
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  handed.add(dir);
   for (const [name, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, name)), { recursive: true })
-    writeFileSync(join(dir, name), content)
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), content);
   }
-  return dir
+  return dir;
 }
 
 /** What `searchRoot` looks for: the marker that makes a sandbox a repository root. */
-export const GIT = { '.git/HEAD': 'ref: refs/heads/main\n' }
+export const GIT = { '.git/HEAD': 'ref: refs/heads/main\n' };

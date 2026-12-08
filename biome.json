@@ -1,22 +1,38 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "ignoreUnknown": true, "ignore": ["**/node_modules/**", "**/coverage/**"] },
-  "organizeImports": { "enabled": true },
-  "linter": { "enabled": true, "rules": { "recommended": true } },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 100,
-    "lineEnding": "lf"
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "semicolons": "asNeeded",
-      "trailingCommas": "all",
-      "arrowParentheses": "always"
+  "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+  "extends": [
+    "@larriereguichet/biome-config/base",
+    "@larriereguichet/biome-config/node",
+    "@larriereguichet/biome-config/strict",
+    "@larriereguichet/biome-config/domain"
+  ],
+  "files": { "includes": ["src/**", "*.json", "*.jsonc"] },
+  "overrides": [
+    {
+      "includes": ["src/prose/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noNodejsModules": "error" },
+          "style": {
+            "noProcessEnv": "error",
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../markdown/**", "../markdownlint/**", "../cli/**"],
+                    "message": "prose is the core: the dialects and the hosts build on it, never the reverse."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/index.ts", "src/markdownlint/rules.ts"],
+      "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
-  }
+  ]
 }

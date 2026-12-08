@@ -13,12 +13,12 @@
  *
  * A thin bin around `report`, the way `cli.ts` is one around `format`.
  */
-const USAGE = 'sembr-report file… — how many times each rule would fire, per file'
+const USAGE = 'sembr-report file… — how many times each rule would fire, per file';
 
-const files = process.argv.slice(2)
+const files = process.argv.slice(2);
 if (files.length === 0 || files.some((a) => a === '-h' || a === '--help')) {
-  console.error(USAGE)
-  process.exit(files.length === 0 ? 1 : 0)
+  console.error(USAGE);
+  process.exit(files.length === 0 ? 1 : 0);
 }
 
 /**
@@ -29,32 +29,32 @@ if (files.length === 0 || files.some((a) => a === '-h' || a === '--help')) {
  * `ERR_MODULE_NOT_FOUND` and no hint of what to install.
  */
 const { report } = await import('../markdownlint/report.ts').catch((error) => {
-  const missing = error?.code === 'ERR_MODULE_NOT_FOUND'
+  const missing = error?.code === 'ERR_MODULE_NOT_FOUND';
   console.error(
     missing
       ? 'sembr-report needs markdownlint, which is an optional peer dependency here.\n\n  npm install --save-dev markdownlint\n'
       : (error?.message ?? String(error)),
-  )
-  process.exit(1)
-})
+  );
+  process.exit(1);
+});
 
 const found = await report(files).catch((error) => {
-  console.error(error.message)
-  process.exit(1)
-})
+  console.error(error.message);
+  process.exit(1);
+});
 
 const rules = (counts: Record<string, number>) =>
   Object.entries(counts)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([rule, n]) => `${rule} ${n}`)
-    .join(', ')
+    .join(', ');
 
 for (const { file, total, counts } of found.files) {
-  console.log(`${String(total).padStart(5)}  ${file}  (${rules(counts)})`)
+  console.log(`${String(total).padStart(5)}  ${file}  (${rules(counts)})`);
 }
 
 console.log(
   found.total === 0
     ? `\nNothing to report in ${found.checked} file(s).`
     : `\n${found.total} in ${found.files.length} of ${found.checked} file(s) — ${rules(found.totals)}`,
-)
+);

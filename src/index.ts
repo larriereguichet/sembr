@@ -11,4 +11,4 @@
  * module between layers never moves the package's published path.
  */
 
-export { default } from './markdownlint/rules.ts'
+export { default } from './markdownlint/rules.ts';
