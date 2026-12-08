@@ -18,7 +18,7 @@
 
 /**
  * `SEMBR002`'s names, in markdownlint's order. Here rather than in the rule, because
- * `config.mjs` matches them to read whether a repository has turned the substitution off
+ * `config.ts` matches them to read whether a repository has turned the substitution off
  * and a regex copied there is what drifted when `SEMBR003` gained an alias.
  */
 export const SPACING_NAMES = ['SEMBR002', 'sembr-non-breaking-space']

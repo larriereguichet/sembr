@@ -46,6 +46,33 @@ import { BREAK_STYLE_NAMES } from './styles.ts'
  * file holds the rule configuration under `config`, where a plain `markdownlint` file
  * *is* the rule configuration.
  */
+/**
+ * A markdownlint rule configuration as read from disk: keys this tool does not know, and
+ * entries whose shape is the rule's own business. `unknown` rather than `any`, so every
+ * reader below has to narrow before it believes anything.
+ */
+export type RuleConfig = Record<string, unknown>
+
+/**
+ * What one directory settles: a configuration and the file that stated it, or the path of
+ * one that cannot be parsed — which settles nothing and is a refusal, not a fallback.
+ */
+type Settled = { config: RuleConfig; from: string } | { unreadable: string }
+
+/**
+ * Everything the formatter reads out of a repository's markdownlint configuration. Each
+ * field is independent: a configuration may state a doctrine and no column, or the
+ * reverse, and the abbreviations are stated or not whatever the other two say.
+ */
+export type Geometry = {
+  ceiling?: number | undefined
+  style?: string | false | undefined
+  abbreviations?: string[] | undefined
+  spacing?: false | undefined
+  from?: string | undefined
+  unreadable?: string | undefined
+}
+
 const CONFIGS = [
   [
     '.markdownlint.jsonc',
@@ -64,7 +91,8 @@ const CONFIGS = [
 ]
 
 /** A column is a positive whole number of characters; anything else states none. */
-export const columnOf = (value) => (Number.isSafeInteger(value) && value > 0 ? value : undefined)
+export const columnOf = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined
 
 /**
  * How a configuration may name the line-length rule: markdownlint matches a rule by its
@@ -84,7 +112,7 @@ const MD013 = /^(?:md013|line-length)$/i
 /** A rule's names as a configuration key matcher: anchored, and case-insensitive as
  * markdownlint is. One builder, so a copy cannot drop the flag or an anchor and read a
  * key wrong in silence. `MD013` stays literal above: those spellings are markdownlint's. */
-const named = (names) => new RegExp(`^(?:${names.join('|')})$`, 'i')
+const named = (names: readonly string[]) => new RegExp(`^(?:${names.join('|')})$`, 'i')
 const SEMBR003 = named(BREAK_STYLE_NAMES)
 const SEMBR002 = named(SPACING_NAMES)
 
@@ -106,8 +134,12 @@ const SEMBR002 = named(SPACING_NAMES)
  * One function because the rule is markdownlint's, not ours, and a change to it must have
  * one site: the column and the doctrine only differ in which key they read.
  */
-function lastStated(config, names, read) {
-  let stated
+function lastStated<T>(
+  config: RuleConfig | undefined,
+  names: RegExp,
+  read: (entry: unknown) => T | undefined,
+): T | undefined {
+  let stated: T | undefined
   for (const [key, entry] of Object.entries(config ?? {})) {
     if (names.test(key)) stated = read(entry)
   }
@@ -115,7 +147,10 @@ function lastStated(config, names, read) {
 }
 
 /** The explicit MD013 column of a rule configuration, or undefined if it states none. */
-export const ceilingOf = (config) => lastStated(config, MD013, (e) => columnOf(e?.line_length))
+export const ceilingOf = (config: RuleConfig | undefined): number | undefined =>
+  lastStated(config, MD013, (entry) =>
+    columnOf((entry as { line_length?: unknown } | null)?.line_length),
+  )
 
 /**
  * The break doctrine a rule configuration states, read so that it is stated **once**,
@@ -123,7 +158,7 @@ export const ceilingOf = (config) => lastStated(config, MD013, (e) => columnOf(e
  * it, and `sembr-format` obeying the same key is what spares them writing it twice. The
  * formatter reads `MD013.line_length` from that same configuration for the same reason.
  */
-export const styleOf = (config) =>
+export const styleOf = (config: RuleConfig | undefined): string | false | undefined =>
   lastStated(config, SEMBR003, (entry) => {
     // **`false` read as such, never as silence.** It was read as silence, so a repository
     // that had turned the doctrine off still had its tree rewritten under the default one
@@ -132,7 +167,8 @@ export const styleOf = (config) =>
     // this rule names, and a configuration saying `false` named neither, so `cli.mjs`
     // refuses the file.
     if (entry === false) return false
-    return typeof entry?.style === 'string' ? entry.style : undefined
+    const style = (entry as { style?: unknown } | null)?.style
+    return typeof style === 'string' ? style : undefined
   })
 
 /**
@@ -144,8 +180,10 @@ export const styleOf = (config) =>
  * this reading and the rule's cannot come to disagree about it — the same split as
  * `columnOf`, which `cli.mjs` reuses to validate a flag.
  */
-export const abbreviationsOf = (config) =>
-  lastStated(config, SEMBR003, (e) => stringList(e?.abbreviations))
+export const abbreviationsOf = (config: RuleConfig | undefined): string[] | undefined =>
+  lastStated(config, SEMBR003, (entry) =>
+    stringList((entry as { abbreviations?: unknown } | null)?.abbreviations),
+  )
 
 /**
  * `false` when a configuration turns `SEMBR002` off, `undefined` otherwise.
@@ -156,7 +194,7 @@ export const abbreviationsOf = (config) =>
  * exists to avoid. A configuration silent about the rule has not asked for ordinary
  * spaces, so the formatter applies the substitution the rule would report.
  */
-export const spacingOf = (config) =>
+export const spacingOf = (config: RuleConfig | undefined): false | undefined =>
   lastStated(config, SEMBR002, (e) => (e === false ? false : undefined))
 
 /**
@@ -172,10 +210,24 @@ export const spacingOf = (config) =>
  * still resolves a top-level `extends`; without it, `JSON.parse` reads `.json` and
  * nothing else, which `--ceiling` covers.
  */
-let reader
-async function configReader() {
+/**
+ * How a configuration file is read, and whether its failure is evidence.
+ *
+ * `authoritative` is the field that matters: only `markdownlint`'s own reader failing
+ * says the file is one markdownlint would refuse. The fallback reads `.json` and nothing
+ * else, so its failure says something about the reader instead.
+ */
+type Reader = {
+  authoritative: boolean
+  text: (path: string) => unknown
+  extend: (config: RuleConfig, from: string) => unknown
+}
+
+let reader: Reader | undefined
+async function configReader(): Promise<Reader> {
   if (reader) return reader
   const absent = () => undefined
+  // @ts-expect-error — `markdownlint-cli2` ships no declarations for its parsers.
   const parsers = await import('markdownlint-cli2/parsers').then((m) => m.default, absent)
   const md = await import('markdownlint/promise').then((m) => m, absent)
   reader = md
@@ -183,16 +235,17 @@ async function configReader() {
         // **Only this reader's failure is evidence about the file.** It is markdownlint's
         // own, so a file it cannot parse is a file markdownlint would refuse to run with.
         authoritative: true,
-        text: (path) => md.readConfig(path, parsers),
-        extend: (config, from) => md.extendConfig(config, from, parsers, fs),
+        text: (path: string) => md.readConfig(path, parsers),
+        extend: (config: RuleConfig, from: string) =>
+          md.extendConfig(config, from, parsers, fs as Parameters<typeof md.extendConfig>[3]),
       }
     : {
         // The fallback reads `.json` and nothing else, so its failure on a `.jsonc` or a
         // YAML form says nothing — and `configuredRules` must not refuse on it, or a
         // consumer who installed this package alone cannot format at all.
         authoritative: false,
-        text: (path) => JSON.parse(readFileSync(path, 'utf8')),
-        extend: (config) => config,
+        text: (path: string) => JSON.parse(readFileSync(path, 'utf8')),
+        extend: (config: RuleConfig) => config,
       }
   return reader
 }
@@ -202,7 +255,7 @@ async function configReader() {
  * A `.cjs` module's `module.exports` arrives as the namespace's `default`, as does an ESM
  * `export default`.
  */
-async function loadModule(path) {
+async function loadModule(path: string): Promise<unknown> {
   const module = await import(pathToFileURL(path).href)
   return module.default ?? module
 }
@@ -216,7 +269,7 @@ async function loadModule(path) {
  * column a checkout is reflowed to — a reimplementation that diverges on its stopping
  * rule is the kind that gets debugged once per user.
  */
-function searchRoot(startDir) {
+function searchRoot(startDir: string): string {
   for (let dir = startDir; ; dir = dirname(dir)) {
     if (existsSync(join(dir, '.git'))) return dir
     if (dirname(dir) === dir) return startDir
@@ -232,7 +285,10 @@ function searchRoot(startDir) {
  * message here would help nobody. Absence is one of those, every reader throwing on a
  * missing path, so no `existsSync` is owed per candidate.
  */
-async function loadFamily(dir, names) {
+async function loadFamily(
+  dir: string,
+  names: readonly string[],
+): Promise<{ config: RuleConfig; path: string; error?: Error } | undefined> {
   for (const name of names) {
     const path = join(dir, name)
     // **Absence is asked, not inferred from an error.** One bare catch conflated the two:
@@ -256,17 +312,19 @@ async function loadFamily(dir, names) {
     const read = await configReader()
     try {
       const loaded = /\.[cm]js$/.test(name) ? await loadModule(path) : await read.text(path)
-      const config = name.includes('-cli2') ? (loaded?.config ?? {}) : loaded
+      const config = (
+        name.includes('-cli2') ? ((loaded as { config?: RuleConfig } | null)?.config ?? {}) : loaded
+      ) as RuleConfig
       // `extendConfig` is markdownlint's own chain folding, and it resolves an `extends`
       // naming an installed package — `@company/markdownlint-config`, the common shape —
       // where the hand-rolled `resolve(dirname(from), base)` it replaces could only do a
       // path, and answered `undefined` for the rest. A cyclic chain hangs, which is what
       // markdownlint itself does on one (measured): the behaviour is now uniform with the
       // authority rather than a second failure mode of our own.
-      return { path, config: await read.extend(config, path) }
+      return { path, config: (await read.extend(config, path)) as RuleConfig }
     } catch (error) {
       // Present and unusable: the family is settled, and settled badly.
-      return { path, error }
+      return { path, config: {}, error: error as Error }
     }
   }
   return undefined
@@ -280,7 +338,7 @@ async function loadFamily(dir, names) {
  * column — see `CONFIGS` on why `||` makes the family the unit rather than the file. A
  * directory with no configuration at all hands the question to its parent.
  */
-export async function configuredRules(startDir) {
+export async function configuredRules(startDir: string): Promise<Settled | undefined> {
   const start = resolve(startDir)
   const stop = searchRoot(start)
   for (let dir = start; ; dir = dirname(dir)) {
@@ -321,7 +379,7 @@ export async function configuredRules(startDir) {
  * Each field is independent: a configuration may state a doctrine and no column, or the
  * reverse, and the abbreviations are stated or not whatever the other two say.
  */
-export async function configuredGeometry(startDir) {
+export async function configuredGeometry(startDir: string): Promise<Geometry | undefined> {
   const settled = await configuredRules(startDir)
   if (!settled) return undefined
   // **A configuration that cannot be parsed settles nothing, and this is the tool that
@@ -329,7 +387,7 @@ export async function configuredGeometry(startDir) {
   // file asked for 60 — exit 0, where markdownlint refuses to run at all with that file.
   // Carried rather than thrown, like every other refusal: read once per directory,
   // reported once per file.
-  if (settled.unreadable !== undefined) return { unreadable: settled.unreadable }
+  if ('unreadable' in settled) return { unreadable: settled.unreadable }
   return {
     ceiling: ceilingOf(settled.config),
     style: styleOf(settled.config),

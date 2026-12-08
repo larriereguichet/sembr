@@ -84,7 +84,7 @@ export const HARD_BREAK = / {2,}$|\\$/
  * the middle of a lint rather than a reported error.
  *
  * The one home for the check, which `SEMBR003`'s `abbreviations`, `SEMBR005`'s
- * `function_words` and `config.mjs`'s `abbreviationsOf` all read a list through.
+ * `function_words` and `config.ts`'s `abbreviationsOf` all read a list through.
  */
 export const stringList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined

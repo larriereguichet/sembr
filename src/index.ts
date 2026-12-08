@@ -229,7 +229,7 @@ const breakStyle: Rule = {
       // **So the style is not here to keep the two tools in step** — there is no check to
       // be in step with. It is here because this is where a markdownlint user already
       // writes a rule's settings, and `sembr-format` reading the same key is what spares
-      // them writing the doctrine twice; `config.mjs`'s `styleOf` says the same. The
+      // them writing the doctrine twice; `config.ts`'s `styleOf` says the same. The
       // formatter reads `MD013.line_length` out of this same configuration for exactly
       // that reason, and nobody calls that a borrowed surface.
       //
