@@ -4,7 +4,7 @@
  *
  * A report, not a gate: it exits 0 even when it finds something. Gating is what
  * markdownlint already does, and the number this prints is the one you want
- * precisely when you have turned a rule off (see `report.mjs`).
+ * precisely when you have turned a rule off (see `report.ts`).
  *
  * It exits 1 on the three things that are not a finding: no argument, `markdownlint`
  * absent, and a path it cannot read. That last one is **all or nothing** — `lint()`
@@ -22,13 +22,13 @@ if (files.length === 0 || files.some((a) => a === '-h' || a === '--help')) {
 }
 
 /**
- * `report.mjs` imported here, not at the top: it imports `markdownlint`, an **optional**
+ * `report.ts` imported here, not at the top: it imports `markdownlint`, an **optional**
  * peer dependency, and a static import fails at link time — before any line of this file
  * runs, so no `catch` of ours could see it. A consumer with only `markdownlint-cli2`, under
  * pnpm's strict layout, cannot resolve the transitive copy; without this they got Node's
  * `ERR_MODULE_NOT_FOUND` and no hint of what to install.
  */
-const { report } = await import('./report.mjs').catch((error) => {
+const { report } = await import('./report.ts').catch((error) => {
   const missing = error?.code === 'ERR_MODULE_NOT_FOUND'
   console.error(
     missing

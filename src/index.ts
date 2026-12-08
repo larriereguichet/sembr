@@ -191,7 +191,7 @@ function continuationPrefix(source: string): string {
  * reading `params.config.style`. In 49 built-in rules there is no variant form and no
  * pair of competing rules: a superseded rule is deleted and its number retired, nine of
  * them so far. Two rules here would also break both of this package's "turn it all on"
- * switches, the `sembr` tag and `report.mjs`'s `EVERY_RULE`, since every document would
+ * switches, the `sembr` tag and `report.ts`'s `EVERY_RULE`, since every document would
  * fail one doctrine or the other.
  *
  * - `one-sentence-per-line` is the spec, item 4's MUST, and the default.

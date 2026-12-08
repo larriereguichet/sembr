@@ -3,8 +3,7 @@ import { lint } from 'markdownlint/promise'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanupSandboxes, sandbox } from './fixtures/sandbox.ts'
 import rules from './index.ts'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { report } from './report.mjs'
+import { report } from './report.ts'
 
 /** A directory holding the given files, with each one's full path. */
 function withFiles(files: Record<string, string>): { dir: string; paths: string[] } {

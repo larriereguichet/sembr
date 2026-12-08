@@ -1,8 +1,7 @@
 import { applyFixes } from 'markdownlint'
 import { lint } from 'markdownlint/promise'
 import rules from '../index.ts'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { EVERY_RULE } from '../report.mjs'
+import { EVERY_RULE } from '../report.ts'
 
 /**
  * Running this package's rules over a string: the one home for how a rule is switched on
@@ -57,7 +56,7 @@ export async function enforcing(markdown: string, style?: string) {
 /**
  * How many times each rule this package ships fires, by identifier.
  *
- * **The rule set is `EVERY_RULE`, which `report.mjs` derives from `rules`**, so a rule
+ * **The rule set is `EVERY_RULE`, which `report.ts` derives from `rules`**, so a rule
  * added later is counted here without an edit. Named by tag instead, these totals stop
  * being totals the moment a rule carries a third tag — silently, since a `toEqual` over a
  * smaller set still passes.
