@@ -263,6 +263,58 @@ describe('configuredGeometry — what the repository states', () => {
     expect(await configuredGeometry(columnOnly)).toMatchObject({ ceiling: 90, style: undefined })
   })
 
+  /**
+   * The abbreviations, read for the same reason as the doctrine and under the same keys:
+   * the rule and the formatter have to agree about where a sentence ends. A list stated
+   * under one spelling of the rule and nothing under a later one leaves nothing stated,
+   * which is `lastStated`'s rule and not a special case here.
+   */
+  it.each([['SEMBR003'], ['sembr-break-style'], ['sembr-one-sentence-per-line']])(
+    'reads the abbreviations stated under %s',
+    async (key) => {
+      const dir = sandbox({
+        ...GIT,
+        '.markdownlint.json': `{ "${key}": { "abbreviations": ["fig.", "tab."] } }\n`,
+      })
+      expect((await configuredGeometry(dir))?.abbreviations).toEqual(['fig.', 'tab.'])
+    },
+  )
+
+  it('reads the abbreviations independently of the column and the doctrine', async () => {
+    const all = sandbox({
+      ...GIT,
+      '.markdownlint-cli2.jsonc':
+        '{ "config": { "MD013": { "line_length": 90 }, "SEMBR003": { "style": "semantic-breaks-only", "abbreviations": ["fig."] } } }\n',
+    })
+    expect(await configuredGeometry(all)).toMatchObject({
+      ceiling: 90,
+      style: 'semantic-breaks-only',
+      abbreviations: ['fig.'],
+    })
+
+    const listOnly = sandbox({
+      ...GIT,
+      '.markdownlint.json': '{ "SEMBR003": { "abbreviations": ["fig."] } }\n',
+    })
+    expect(await configuredGeometry(listOnly)).toMatchObject({
+      ceiling: undefined,
+      style: undefined,
+      abbreviations: ['fig.'],
+    })
+    const columnOnly = sandbox({ ...GIT, '.markdownlint.json': PLAIN(90) })
+    expect((await configuredGeometry(columnOnly))?.abbreviations).toBeUndefined()
+  })
+
+  it('ignores an abbreviations value that is not a list of strings', async () => {
+    // A rule reads `Array.isArray(...) ? … : []`, so a string there is silently nothing.
+    // The formatter writes files, so it must not read `"fig."` as the list `['f','i','g','.']`.
+    const dir = sandbox({
+      ...GIT,
+      '.markdownlint.json': '{ "SEMBR003": { "abbreviations": "fig." } }\n',
+    })
+    expect((await configuredGeometry(dir))?.abbreviations).toBeUndefined()
+  })
+
   it('answers nothing when no configuration states a column', async () => {
     expect((await configuredGeometry(sandbox(GIT)))?.ceiling).toBeUndefined()
   })

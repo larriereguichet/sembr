@@ -120,6 +120,23 @@ export const styleOf = (config) =>
   lastStated(config, SEMBR003, (e) => (typeof e?.style === 'string' ? e.style : undefined))
 
 /**
+ * The abbreviations a rule configuration states, read beside the doctrine and for the
+ * same reason: the rule and `sembr-format` have to agree about where a sentence ends, or
+ * a configuration buys a break the reflow makes and the rule does not report.
+ *
+ * **Every element checked, not just the array.** `SEMBR003` reads `Array.isArray(...)` and
+ * a bad element there costs it nothing, since an abbreviation it never matches is inert.
+ * The formatter writes files, so a string would spread into `['f', 'i', 'g', '.']` and a
+ * number would throw inside `sentence-splitter` — on a tree being rewritten.
+ */
+export const abbreviationsOf = (config) =>
+  lastStated(config, SEMBR003, (e) =>
+    Array.isArray(e?.abbreviations) && e.abbreviations.every((a) => typeof a === 'string')
+      ? e.abbreviations
+      : undefined,
+  )
+
+/**
  * `markdownlint`'s own `readConfig`, with markdownlint-cli2's parsers — which is what
  * reads the JSONC and YAML forms. Both imported lazily and once, and both optional:
  * `report-cli.mjs` documents the same pnpm strictness for `markdownlint`, and a consumer
@@ -266,10 +283,15 @@ export async function configuredRules(startDir) {
  * shipped seam had come apart.
  *
  * Each field is independent: a configuration may state a doctrine and no column, or the
- * reverse.
+ * reverse, and the abbreviations are stated or not whatever the other two say.
  */
 export async function configuredGeometry(startDir) {
   const settled = await configuredRules(startDir)
   if (!settled) return undefined
-  return { ceiling: ceilingOf(settled.config), style: styleOf(settled.config), from: settled.from }
+  return {
+    ceiling: ceilingOf(settled.config),
+    style: styleOf(settled.config),
+    abbreviations: abbreviationsOf(settled.config),
+    from: settled.from,
+  }
 }

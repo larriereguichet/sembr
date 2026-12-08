@@ -181,6 +181,11 @@ function geometryIn(settled) {
     // The doctrine's name stops here: the engine takes the geometric permission, so the
     // vocabulary stays beside the rule that declares it.
     packSentences: style === STYLES.SEMANTIC_BREAKS,
+    // Read, never typed: a flag would let one run disagree with `SEMBR003` about where a
+    // sentence ends, which is the drift this reading exists to prevent. Unlike the column
+    // and the doctrine, an abbreviation is a property of the document's language rather
+    // than of the run, so there is nothing for a caller to override per invocation.
+    abbreviations: settled?.abbreviations ?? DEFAULTS.abbreviations,
     from,
     refusal: refusalOf({ style, width, from, styleFrom }),
   }

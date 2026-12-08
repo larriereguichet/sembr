@@ -531,6 +531,49 @@ describe('the reference text — the MIT licence, reflowed', () => {
   })
 })
 
+/**
+ * **A configured abbreviation has to reach the formatter, or the two tools disagree about
+ * where a sentence ends.** `SEMBR003` takes an `abbreviations` list and the formatter took
+ * none: `emit` called `sentencesOf(masked)` with no second argument, and `ruleFlags`
+ * called `midLineEnds(masked)` the same way. So a repository stating `fig.` was reported
+ * clean by the rule and broken after `fig.` by the reflow, on one configuration, with
+ * nothing on stderr.
+ *
+ * The lockstep this package is organised around runs the other way — what the formatter
+ * emits, the rules accept — so it never caught this: the rule has nothing to say about a
+ * line that ends where it thinks no sentence does.
+ */
+describe('format — the abbreviations a configuration states', () => {
+  const SOURCE = 'Voir fig. 3 pour le détail complet de la question qui nous occupe ici.'
+
+  const reported = async (doc: string, config: Record<string, unknown>) =>
+    (
+      await lint({
+        strings: { doc },
+        customRules: rules,
+        config: { default: false, SEMBR003: config },
+      })
+    ).doc
+
+  it('breaks after an abbreviation nobody declared, as the rule reports it', async () => {
+    expect(format(SOURCE, { width: 200 })).toBe(
+      'Voir fig.\n3 pour le détail complet de la question qui nous occupe ici.',
+    )
+    expect(await reported(SOURCE, {})).toHaveLength(1)
+  })
+
+  it('leaves the sentence whole once the configuration declares it', async () => {
+    expect(format(SOURCE, { width: 200, abbreviations: ['fig.'] })).toBe(SOURCE)
+    expect(await reported(SOURCE, { abbreviations: ['fig.'] })).toHaveLength(0)
+  })
+
+  it('adds to the shipped French list rather than replacing it', () => {
+    // `p.` is in `DEFAULT_ABBREVIATIONS`; declaring another must not cost it.
+    const source = 'Voir p. 12 et fig. 3 pour la suite de cette affaire déjà bien longue.'
+    expect(format(source, { width: 200, abbreviations: ['fig.'] })).toBe(source)
+  })
+})
+
 /** How many times each rule this package ships fires, by identifier — `SEMBR005` included. */
 async function tally(markdown: string) {
   const results = await lint({

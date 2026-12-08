@@ -26,7 +26,8 @@ import {
 } from './sentences.mjs'
 
 /**
- * The geometry: two numbers, and only two.
+ * The settings: three numbers that decide where a line may break, and the one list that
+ * decides where a sentence ends.
  *
  * - `width` is what a line aims at. `wrap` breaks when the next token would pass it, so
  *   no line it chose to break is longer than that.
@@ -71,11 +72,18 @@ import {
  * `minLine` is absolute, so it is 30 % of a line at width 100 and 15 % at 200: these
  * defaults are tuned for widths near 100, and a width far from it wants its own.
  *
+ * `abbreviations` is the one setting that is not geometry: it is the language's, not the
+ * layout's, and it travels here because every function that splits a sentence already
+ * receives this object. It **adds to** `DEFAULT_ABBREVIATIONS` rather than replacing it,
+ * exactly as `SEMBR003`'s own parameter does — the rule and the formatter have to agree
+ * about where a sentence ends, or a configuration silently buys a break the reflow makes
+ * and the rule does not report.
+ *
  * A line still comes out over the width when `wrap` refused to break a sentence at all —
  * every candidate was one the rule would flag, or none left a remainder worth having.
  * That is the one case the caller's limit is exceeded, and what `sembr-format` reports.
  */
-export const DEFAULTS = { width: 100, minLine: 30, packSentences: false }
+export const DEFAULTS = { width: 100, minLine: 30, packSentences: false, abbreviations: [] }
 
 /**
  * A GitHub/GitLab alert marker, which must stay alone on its line or the
@@ -200,12 +208,12 @@ const CODE_SPAN = /(`+)[\s\S]*?\1(?!`)/g
  * bail-out fire on each one and emit the whole group unbroken — a 98-column line under a
  * width of 60. Deferring to a rule that stands aside is deferring to nothing.
  */
-function ruleFlags(line, packing) {
+function ruleFlags(line, packing, abbreviations) {
   const masked = line.replace(CODE_SPAN, (span) => 'x'.repeat(span.length))
   const prefix = LEAD.exec(masked)?.[0].length ?? 0
   if (ORPHAN_PUNCTUATION.includes(masked[prefix])) return true // SEMBR001
   if (packing) return false
-  return midLineEnds(masked).length > 0 // SEMBR003, read the same way the rule does
+  return midLineEnds(masked, abbreviations).length > 0 // SEMBR003, read as the rule reads it
 }
 
 /** The rendered length of a run of tokens behind `prefix`. */
@@ -254,7 +262,13 @@ function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
  * before with a space — so splitting a finished line back on spaces would un-glue it
  * and could open the next line on a `».`.
  */
-function wrap(text, firstPrefix, contPrefix, restore, { width, minLine, packSentences: packing }) {
+function wrap(
+  text,
+  firstPrefix,
+  contPrefix,
+  restore,
+  { width, minLine, packSentences: packing, abbreviations },
+) {
   const tokens = tokenize(text, restore)
   /** A run's index decides its prefix, and that is the only thing that decides it. */
   const prefixAt = (i) => (i === 0 ? firstPrefix : contPrefix)
@@ -327,7 +341,7 @@ function wrap(text, firstPrefix, contPrefix, restore, { width, minLine, packSent
   }
 
   const lines = runs.map((run, i) => prefixAt(i) + escapeLead(run.join(' ')))
-  if (lines.length > 1 && lines.some((line) => ruleFlags(line, packing))) {
+  if (lines.length > 1 && lines.some((line) => ruleFlags(line, packing, abbreviations))) {
     return [firstPrefix + escapeLead(tokens.join(' '))]
   }
   return lines
@@ -413,7 +427,7 @@ function emit(block, geometry) {
     // error.
     let prefix = out.length === 0 ? lead : cont
     const { masked, restore } = mask(run.join(' '))
-    const nodes = sentencesOf(masked)
+    const nodes = sentencesOf(masked, geometry.abbreviations)
     const units = geometry.packSentences
       ? packSentences(nodes, prefix, cont, restore, geometry)
       : nodes.map((node) => node.raw)
@@ -490,6 +504,7 @@ export function reflow(source, options = {}) {
     width: options.width ?? DEFAULTS.width,
     minLine: options.minLine ?? DEFAULTS.minLine,
     packSentences: options.packSentences ?? DEFAULTS.packSentences,
+    abbreviations: options.abbreviations ?? DEFAULTS.abbreviations,
   }
   // Split on every line ending micromark recognises — CRLF, a lone CR, LF — so
   // the line array matches micromark's own line counting (a lone `\r` would

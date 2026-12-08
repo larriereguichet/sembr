@@ -209,6 +209,32 @@ describe('sembr-format — the command', () => {
     })
   })
 
+  /**
+   * The abbreviations travel the same road as the doctrine, and this is the only test
+   * that proves the whole road: configuration file, reader, geometry, `sentencesOf`. The
+   * unit tests either side of it would both pass with the bin wired to nothing.
+   */
+  describe('the abbreviations', () => {
+    const ABBREVIATED = 'Voir fig. 3 pour le détail de la question qui nous occupe ici.\n'
+    const withList = (files: Record<string, string>) => tree({ 'a.md': ABBREVIATED, ...files })
+
+    it('breaks after an undeclared abbreviation', () => {
+      const dir = withList({})
+      expect(run(['a.md'], dir).status).toBe(0)
+      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(
+        'Voir fig.\n3 pour le détail de la question qui nous occupe ici.\n',
+      )
+    })
+
+    it('leaves the sentence whole when the configuration declares it', () => {
+      const dir = withList({
+        '.markdownlint.json': '{ "SEMBR003": { "abbreviations": ["fig."] } }\n',
+      })
+      expect(run(['a.md'], dir).status).toBe(0)
+      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(ABBREVIATED)
+    })
+  })
+
   describe('the ceiling', () => {
     const withConfig = (ceiling: number) =>
       tree({

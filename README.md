@@ -107,7 +107,8 @@ Aliases: `sembr-break-style`, `sembr-one-sentence-per-line`
 Parameters:
 
 - `style`: which break doctrine to enforce (`string`, default `one-sentence-per-line`)
-- `abbreviations`: full stops that do not end a sentence (`string[]`, default `[]`)
+- `abbreviations`: full stops that do not end a sentence (`string[]`, default `[]`),
+  read by `sembr-format` from this same key
 
 Fixable: violations can be fixed by tooling
 
@@ -146,6 +147,9 @@ which already knows about abbreviations, decimals and quotation marks.
 Its list is English, so this package adds a French one —
 `p.`, `ex.`, `cf.`, `réf.`, `env.`, `M.`, `Mme`, `éd.` —
 and `abbreviations` adds to both rather than replacing them.
+`sembr-format` reads that key out of your configuration as well,
+because a list only this rule could see bought a break the reflow made
+and the rule then had nothing to say about.
 
 The fix repeats whatever prefix keeps the line in its block — a blockquote marker,
 the indentation of a list item.
@@ -336,10 +340,14 @@ which is why there is no third number.
 `sembr-format` obeys `SEMBR003`'s own `style`,
 read from the same configuration as the column,
 so the formatter and the linter cannot drift into different doctrines.
+It reads that rule's `abbreviations` from there too,
+for the same reason and with no flag to override it:
+where a sentence ends is a property of the document's language,
+not of one invocation.
 
 ```jsonc
 "MD013": { "line_length": 120 },
-"SEMBR003": { "style": "semantic-breaks-only" }
+"SEMBR003": { "style": "semantic-breaks-only", "abbreviations": ["fig.", "tab."] }
 ```
 
 Under the default the formatter breaks after every sentence, which is the specification.
