@@ -104,6 +104,21 @@ export const DEFAULTS = {
  */
 const ALERT = /^\s*(?:>\s*)*\[!\w+\]\s*$/
 /**
+ * **The two kinds of span this module hides, and the whole difference between them.**
+ *
+ * An **atom** is never split: a code span, a link, an image, inline HTML. There is no
+ * place inside one where a line could end and the document still render as it did, so a
+ * break never falls there at any width.
+ *
+ * A **molecule** may be split, at its internal spaces, into words and the atoms it
+ * contains: an emphasis span, and only that. `**du gras avec `du code` dedans**` is
+ * literally made of parts, one of which is an atom. Splitting one is the geometry layer's
+ * to decide and `mask`'s `pieces` to perform; until then it behaves as an atom, which is
+ * what the sentence splitter reads.
+ *
+ * The regex below is the atoms. The molecules come from `emphasisSpans`, which reads
+ * micromark's own tokens — so nothing here re-derives a delimiter run.
+ *
  * A code span (a backtick run closed by the next run of the same length: ``a `b`
  * c`` is one atom, not three), a link or image, or inline HTML. The comment, PI
  * and declaration forms come before the bare-tag form, which would otherwise cut
@@ -153,32 +168,30 @@ const CLOSE = ''
 const PLACEHOLDER = new RegExp(`${OPEN}(\\d+)${CLOSE}`, 'g')
 
 /**
- * Hide the spans that must not be split or read as prose behind a placeholder:
- * emphasis/strong first (so a break never strands a `**…**` delimiter), then the
- * code spans, links and images outside them. The splitter does not know Markdown
- * — `!` in `overdueMinors !== 0` reads to it as a sentence end — and a code span
- * inside an emphasis rides along in its atom rather than being masked again.
+ * Hide every atom and molecule behind a placeholder: the molecules first, so a break never
+ * strands a `**…**` delimiter, then the atoms outside them. The splitter does not know
+ * Markdown — `!` in `overdueMinors !== 0` reads to it as a sentence end.
  *
- * **An emphasis span is an atom for meaning and a sequence of words for geometry**, and
- * the two readings are what this returns: `restore` for anyone measuring or emitting, and
- * `pieces` for the only layer entitled to break one. The splitter sees the atom it has
- * always seen — masking less would change what it reads, and a span whose interior ends on
- * `?` holds one sentence alone and a mid-block boundary in context, so a predicate up here
- * cannot tell. `wrap` decides, where the width and the prefix are known.
+ * **A molecule is an atom for meaning and a sequence of parts for geometry**, and the two
+ * readings are what this returns: `restore` for anyone measuring or emitting, `pieces` for
+ * the only layer entitled to break one. The splitter sees the atom it has always seen —
+ * masking less would change what it reads, and a span whose interior ends on `?` holds one
+ * sentence alone and a mid-block boundary in context, so a predicate up here cannot tell.
+ * `wrap` decides, where the width and the prefix are known.
  *
- * An emphasis span's own interior atoms are masked before it is kept, which is what makes
- * splitting it on spaces safe: a code span or a link inside it is one placeholder and
- * carries no space of its own. The fixpoint below unwinds both levels.
+ * A molecule's own atoms are masked before it is kept, which is what makes splitting it on
+ * spaces safe: a code span or a link inside it is one placeholder and carries no space of
+ * its own. The fixpoint below unwinds both levels.
  */
 function mask(text) {
   const kept = []
-  const emphasis = new Set()
+  const molecules = new Set()
   const hide = (span) => `${OPEN}${kept.push(span) - 1}${CLOSE}`
   let masked = ''
   let cursor = 0
   for (const [start, end] of emphasisSpans(text).sort((a, b) => a[0] - b[0])) {
     const span = text.slice(start, end).replace(ATOM, hide)
-    emphasis.add(kept.length)
+    molecules.add(kept.length)
     masked += text.slice(cursor, start) + hide(span)
     cursor = end
   }
@@ -198,8 +211,8 @@ function mask(text) {
     return text
   }
   /**
-   * The words a masked token splits into, when it holds one emphasis span with a space in
-   * it, and nothing otherwise.
+   * The parts a masked token splits into, when it holds one molecule with a space in it,
+   * and nothing otherwise.
    *
    * The delimiters come along glued to the first and last word, because that is where they
    * sit — which is why no break can land against one, and why nothing here re-derives a
@@ -221,7 +234,7 @@ function mask(text) {
     if (found.length !== 1) return undefined
     const [match] = found
     const span = kept[Number(match[1])]
-    if (!emphasis.has(Number(match[1])) || !span.includes(' ')) return undefined
+    if (!molecules.has(Number(match[1])) || !span.includes(' ')) return undefined
     const words = span.split(' ').filter((word) => word !== '')
     words[0] = token.slice(0, match.index) + words[0]
     words[words.length - 1] += token.slice(match.index + match[0].length)
