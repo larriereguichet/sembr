@@ -287,11 +287,10 @@ describe('configuredGeometry — what the repository states', () => {
   )
 
   /**
-   * **Both halves of "a list of strings", and no filesystem for either.** The element
-   * check is the reason the reading exists at all — measured, `abbreviations: [42]` threw
-   * `a.toLowerCase is not a function` out of `sentence-splitter`, mid-lint — and a sandbox
-   * per case made it costly enough to test the array half only, which left the element
-   * half unpinned: dropping it kept the suite green.
+   * **Both halves of "a list of strings", and no filesystem for either.** `stringList` is
+   * what rejects these, and the element half is the half that matters: `[42]` throws
+   * `a.toLowerCase is not a function` out of `sentence-splitter` mid-lint, so a reading
+   * that checked only `Array.isArray` would hand that straight to the splitter.
    */
   it.each([['fig.'], [3], [['fig.', 3]], [[null]], [{}]])(
     'states no abbreviations for %p',

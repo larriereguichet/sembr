@@ -524,15 +524,12 @@ describe('the reference text — the MIT licence, reflowed', () => {
 
 /**
  * **A configured abbreviation has to reach the formatter, or the two tools disagree about
- * where a sentence ends.** `SEMBR003` takes an `abbreviations` list and the formatter took
- * none: `emit` called `sentencesOf(masked)` with no second argument, and `ruleFlags`
- * called `midLineEnds(masked)` the same way. So a repository stating `fig.` was reported
- * clean by the rule and broken after `fig.` by the reflow, on one configuration, with
- * nothing on stderr.
+ * where a sentence ends** — the rule reports a document clean while the reflow breaks it
+ * mid-sentence, on one configuration, with nothing on stderr.
  *
- * The lockstep this package is organised around runs the other way — what the formatter
- * emits, the rules accept — so it never caught this: the rule has nothing to say about a
- * line that ends where it thinks no sentence does.
+ * `lockstep` cannot stand in for these: it asserts that what the formatter emits, the
+ * rules accept, and the rule has nothing to say about a line ending where it thinks no
+ * sentence does. The disagreement is only visible from the formatter's side.
  */
 describe('format — the abbreviations a configuration states', () => {
   // `p.` is shipped in `DEFAULT_ABBREVIATIONS` and `fig.` is not, so one fixture pins

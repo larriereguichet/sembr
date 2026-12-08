@@ -18,9 +18,10 @@ import rules from './index.mjs'
 /**
  * Every rule on, and nothing else — markdownlint's own defaults are not the subject.
  *
- * Exported for the tests, which counted by tag instead and so counted by hand: tags are
- * chosen per rule and `SEMBR005` carries neither obvious one, so a rule added later would
- * have dropped out of their totals silently. Derived here, it cannot.
+ * Derived from `rules` and exported, so that a caller counting every rule — the report,
+ * and the tests through `fixtures/rules.ts` — cannot name the set by hand. A set named by
+ * tag drops a rule added under a third tag, and `SEMBR005` already carries neither of the
+ * two obvious ones.
  */
 export const EVERY_RULE = {
   default: false,

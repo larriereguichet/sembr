@@ -8,8 +8,8 @@
   before a `;` or a `:` does not occur in English prose.
 
   The header is an HTML comment because the rules skip an `htmlFlow` block
-  whole, so no rule counts this prose. As plain prose it cost the fixture one
-  `SEMBR003` finding.
+  whole, so no rule counts the prose explaining the fixture. Written as plain
+  prose it would be counted with it.
 -->
 
 # Corpus

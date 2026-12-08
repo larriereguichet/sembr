@@ -6,14 +6,9 @@ import rules from '../index.mjs'
 import { EVERY_RULE } from '../report.mjs'
 
 /**
- * Running this package's rules over a string, which four places were doing four ways.
- *
- * `index.test.ts` had `check` and `fix`; `format.test.ts` grew `reported` beside them,
- * which welded `SEMBR003` into the config key, so the next case in the same block
- * hand-rolled a fifth `lint` call for `SEMBR002` and pulled in an `applyFixes` import that
- * existed only because `fix` was in another file. The cost was not the duplication: it was
- * that switching a rule on for a string test — another `default: false` sibling, a parser
- * option, `noInlineConfig` — had to be remembered in two files and four places.
+ * Running this package's rules over a string: the one home for how a rule is switched on
+ * for a test. Another `default: false` sibling, a parser option, `noInlineConfig` — each
+ * is stated here and nowhere else, or the test files drift on what they are measuring.
  *
  * Lives under `src/fixtures/` for the reason [`sandbox.ts`](sandbox.ts) states: this
  * directory is the one `package.json`'s `files` excludes wholesale, so a helper named
@@ -36,10 +31,9 @@ export async function fix(rule: string, markdown: string) {
 }
 
 /**
- * What the rules that **enforce** the practice report — the lockstep configuration, and the
- * third copy of it in this repository.
+ * What the rules that **enforce** the practice report: the lockstep configuration.
  *
- * Under the default `sembr` switch and no per-test abbreviations, because that is the
+ * The default `sembr` switch and no per-test abbreviations, because that is the
  * configuration a divergence between the formatter and the rules would slip through.
  * `SEMBR002` is off: French spacing is not a reflow's business, and the formatter neither
  * inserts nor removes it. `SEMBR005` is absent by its own tag, which is the point of that
@@ -57,11 +51,10 @@ export async function enforcing(markdown: string) {
 /**
  * How many times each rule this package ships fires, by identifier.
  *
- * **The rule set comes from `EVERY_RULE`, which `report.mjs` derives from `rules`.** Named
- * by hand here it was two tags, `sembr` and `sembr-measure`, and tags are chosen per rule:
- * `SEMBR005` deliberately carries neither of the obvious ones. A sixth rule under a third
- * tag would have dropped out of the totals this returns and every `toEqual` over them
- * would have stayed green.
+ * **The rule set is `EVERY_RULE`, which `report.mjs` derives from `rules`**, so a rule
+ * added later is counted here without an edit. Named by tag instead, these totals stop
+ * being totals the moment a rule carries a third tag — silently, since a `toEqual` over a
+ * smaller set still passes.
  */
 export async function tally(markdown: string) {
   const results = await lint({ strings: { doc: markdown }, customRules: rules, config: EVERY_RULE })
