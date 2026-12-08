@@ -65,7 +65,14 @@ export function spacingEdits(text) {
   for (const match of text.matchAll(AFTER_OPENER)) {
     edits.push({ index: match.index + 1, insert: NBSP, mark: OPENER })
   }
-  return edits.sort((a, b) => a.index - b.index)
+  // **One space, one edit.** A space in `« !` is both after the opener and before a mark,
+  // so the two scans each claim it: `spaced` then wrote two characters where the source
+  // had one, and the rule handed `markdownlint --fix` two `fixInfo` with the same
+  // `editColumn` to resolve. The mark's reading wins, being the one that states a width —
+  // `THIN` is a property of the mark — and it is first because `BEFORE_MARK` runs first.
+  const claimed = new Map()
+  for (const edit of edits) if (!claimed.has(edit.index)) claimed.set(edit.index, edit)
+  return [...claimed.values()].sort((a, b) => a.index - b.index)
 }
 
 /**
