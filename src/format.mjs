@@ -606,6 +606,35 @@ export function reflow(source, options = {}) {
 /** The reflowed text. `reflow` also says which of its lines were prose. */
 export const format = (source, options) => reflow(source, options).text
 
+/**
+ * How many lines of `text` are longer than `ceiling` and are a reflow's business — which
+ * is to say, how many it could not shorten.
+ *
+ * Beside `reflow`, which produces the `prose` this reads, and **exported** because two
+ * callers need the same number: `sembr-format` prints it, and the golden harness asserts it
+ * over the whole corpus. It lived in the bin, where the shipped measure had no test of its
+ * own and the harness wrote a second copy that split on `\n` alone — the one mistake the
+ * paragraph below exists to forbid.
+ *
+ * The block model is micromark's, and `reflow` hands it over rather than being asked again:
+ * only a paragraph line counts. Three hand-written tests stood here before and each was
+ * wrong in turn — a fence tracker that a `~~~` inside a ``` block desynchronised, a `|`
+ * check, and a four-space rule that exempted the continuation lines of a nested list, the
+ * very lines a reflow produces. Asking the renderer is shorter and right.
+ *
+ * The split matches `format`'s own, because `format` preserves CRLF: splitting on `\n`
+ * alone left a `\r` on every line of such a document and counted each one column too long,
+ * and read a lone-CR document as a single line.
+ *
+ * **This is still not MD013's count, and the two can disagree.** MD013 also exempts, unless
+ * `strict`, a line carrying no space past the limit — a long URL — and honours
+ * `headings: false`. So read the number as "lines this tool could not shorten", and
+ * `markdownlint` as the one that decides whether they fail.
+ */
+export const overLong = (text, prose, ceiling) =>
+  text.split(/\r\n|\r|\n/).filter((line, index) => prose.has(index + 1) && line.length > ceiling)
+    .length
+
 /** The document as the reader sees it: insignificant whitespace collapsed. */
 export const render = (markdown) =>
   micromark(markdown, { extensions: [gfm()], htmlExtensions: [gfmHtml()] })

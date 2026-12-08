@@ -17,8 +17,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { columnOf, configuredGeometry } from './config.mjs'
-import { DEFAULTS, reflow, render } from './format.mjs'
-import { STYLES, isStyle } from './styles.mjs'
+import { DEFAULTS, overLong, reflow, render } from './format.mjs'
+import { STYLES, isStyle, packsSentences } from './styles.mjs'
 
 const USAGE = `sembr-format [options] <file…>
 
@@ -180,7 +180,7 @@ function geometryIn(settled) {
     minLine: asked.minLine,
     // The doctrine's name stops here: the engine takes the geometric permission, so the
     // vocabulary stays beside the rule that declares it.
-    packSentences: style === STYLES.SEMANTIC_BREAKS,
+    packSentences: packsSentences(style),
     // Read, never typed: a flag would let one run disagree with `SEMBR003` about where a
     // sentence ends, which is the drift this reading exists to prevent. Unlike the column
     // and the doctrine, an abbreviation is a property of the document's language rather
@@ -244,31 +244,6 @@ function warnIfNarrow({ width, from, refusal }) {
   console.error(
     `sembr-format: warning — --min-line ${asked.minLine} against a width of ${width}${said(from)} leaves ${width - asked.minLine} columns to hunt for a boundary in.`,
   )
-}
-
-/**
- * How many lines of `text` are longer than `ceiling` and are a reflow's business — which
- * is to say, how many it could not shorten.
- *
- * The block model is micromark's, and `reflow` hands it over rather than being asked
- * again: only a paragraph line counts. Three hand-written tests stood here before and each was wrong in turn — a
- * fence tracker that a `~~~` inside a ``` block desynchronised, a `|` check, and a
- * four-space rule that exempted the continuation lines of a nested list, the very lines
- * a reflow produces. Asking the renderer is shorter and right.
- *
- * The split matches `format`'s own, because `format` preserves CRLF: splitting on `\n`
- * alone left a `\r` on every line of such a document and counted each one column too
- * long, and read a lone-CR document as a single line.
- *
- * **This is still not MD013's count, and the two can disagree.** MD013 also exempts,
- * unless `strict`, a line carrying no space past the limit — a long URL — and honours
- * `headings: false`. So read the number as "lines this tool could not shorten", and
- * `markdownlint` as the one that decides whether they fail.
- */
-function overLong(text, prose, ceiling) {
-  return text
-    .split(/\r\n|\r|\n/)
-    .filter((line, index) => prose.has(index + 1) && line.length > ceiling).length
 }
 
 let skipped = 0

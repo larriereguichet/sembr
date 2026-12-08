@@ -26,6 +26,17 @@ export const STYLES = {
 export const isStyle = (value) => Object.values(STYLES).includes(value)
 
 /**
+ * The geometric permission a doctrine grants: whether two whole sentences may share a line.
+ *
+ * Here and not at the call site for the reason this module exists. `cli.mjs` translates the
+ * doctrine into this one boolean — the engine takes the permission, so the vocabulary stops
+ * at the bin — and the golden harness has to translate it the same way or it measures a
+ * geometry the shipped tool would never produce. Two copies of a one-line mapping is how
+ * `config.mjs` came to hold this module's list as a regex, which then drifted.
+ */
+export const packsSentences = (style) => style === STYLES.SEMANTIC_BREAKS
+
+/**
  * `SEMBR003`'s names, in markdownlint's order: the identifier, an alias naming the
  * *dimension* as every built-in does (`heading-style`, not `heading-atx`), and the rule's
  * old alias — kept so a configuration written against 0.3.0 still resolves, the way
