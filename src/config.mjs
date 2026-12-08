@@ -20,6 +20,7 @@ import * as fs from 'node:fs'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { stringList } from './sentences.mjs'
 import { BREAK_STYLE_NAMES } from './styles.mjs'
 
 /**
@@ -124,17 +125,12 @@ export const styleOf = (config) =>
  * same reason: the rule and `sembr-format` have to agree about where a sentence ends, or
  * a configuration buys a break the reflow makes and the rule does not report.
  *
- * **Every element checked, not just the array.** `SEMBR003` reads `Array.isArray(...)` and
- * a bad element there costs it nothing, since an abbreviation it never matches is inert.
- * The formatter writes files, so a string would spread into `['f', 'i', 'g', '.']` and a
- * number would throw inside `sentence-splitter` — on a tree being rewritten.
+ * What counts as such a list is `stringList`'s to say, in the module that consumes it, so
+ * this reading and the rule's cannot come to disagree about it — the same split as
+ * `columnOf`, which `cli.mjs` reuses to validate a flag.
  */
 export const abbreviationsOf = (config) =>
-  lastStated(config, SEMBR003, (e) =>
-    Array.isArray(e?.abbreviations) && e.abbreviations.every((a) => typeof a === 'string')
-      ? e.abbreviations
-      : undefined,
-  )
+  lastStated(config, SEMBR003, (e) => stringList(e?.abbreviations))
 
 /**
  * `markdownlint`'s own `readConfig`, with markdownlint-cli2's parsers — which is what

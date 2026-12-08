@@ -216,10 +216,14 @@ describe('sembr-format — the command', () => {
    */
   describe('the abbreviations', () => {
     const ABBREVIATED = 'Voir fig. 3 pour le détail de la question qui nous occupe ici.\n'
-    const withList = (files: Record<string, string>) => tree({ 'a.md': ABBREVIATED, ...files })
+    const declaring = (list: string) =>
+      tree({
+        'a.md': ABBREVIATED,
+        '.markdownlint.json': `{ "SEMBR003": { "abbreviations": ${list} } }\n`,
+      })
 
     it('breaks after an undeclared abbreviation', () => {
-      const dir = withList({})
+      const dir = tree({ 'a.md': ABBREVIATED })
       expect(run(['a.md'], dir).status).toBe(0)
       expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(
         'Voir fig.\n3 pour le détail de la question qui nous occupe ici.\n',
@@ -227,9 +231,7 @@ describe('sembr-format — the command', () => {
     })
 
     it('leaves the sentence whole when the configuration declares it', () => {
-      const dir = withList({
-        '.markdownlint.json': '{ "SEMBR003": { "abbreviations": ["fig."] } }\n',
-      })
+      const dir = declaring('["fig."]')
       expect(run(['a.md'], dir).status).toBe(0)
       expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(ABBREVIATED)
     })

@@ -185,7 +185,7 @@ function geometryIn(settled) {
     // sentence ends, which is the drift this reading exists to prevent. Unlike the column
     // and the doctrine, an abbreviation is a property of the document's language rather
     // than of the run, so there is nothing for a caller to override per invocation.
-    abbreviations: settled?.abbreviations ?? DEFAULTS.abbreviations,
+    abbreviations: settled?.abbreviations,
     from,
     refusal: refusalOf({ style, width, from, styleFrom }),
   }

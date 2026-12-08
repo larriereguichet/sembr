@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { ceilingOf, configuredGeometry } from './config.mjs'
+import { abbreviationsOf, ceilingOf, configuredGeometry } from './config.mjs'
 import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox'
 
 const CLI2 = (ceiling: number) =>
@@ -239,18 +239,19 @@ describe('configuredGeometry — what the repository states', () => {
     },
   )
 
-  it('reads the column and the doctrine from one configuration, independently', async () => {
-    const both = sandbox({
+  it('reads the column, the doctrine and the abbreviations independently', async () => {
+    const all = sandbox({
       ...GIT,
       '.markdownlint-cli2.jsonc':
-        '{ "config": { "MD013": { "line_length": 90 }, "SEMBR003": { "style": "semantic-breaks-only" } } }\n',
+        '{ "config": { "MD013": { "line_length": 90 }, "SEMBR003": { "style": "semantic-breaks-only", "abbreviations": ["fig."] } } }\n',
     })
-    expect(await configuredGeometry(both)).toMatchObject({
+    expect(await configuredGeometry(all)).toMatchObject({
       ceiling: 90,
       style: 'semantic-breaks-only',
+      abbreviations: ['fig.'],
     })
 
-    // A doctrine with no column, and the reverse: neither field implies the other.
+    // Each field stated without the others: none of the three implies another.
     const styleOnly = sandbox({
       ...GIT,
       '.markdownlint.json': '{ "SEMBR003": { "style": "semantic-breaks-only" } }\n',
@@ -258,9 +259,14 @@ describe('configuredGeometry — what the repository states', () => {
     expect(await configuredGeometry(styleOnly)).toMatchObject({
       ceiling: undefined,
       style: 'semantic-breaks-only',
+      abbreviations: undefined,
     })
     const columnOnly = sandbox({ ...GIT, '.markdownlint.json': PLAIN(90) })
-    expect(await configuredGeometry(columnOnly)).toMatchObject({ ceiling: 90, style: undefined })
+    expect(await configuredGeometry(columnOnly)).toMatchObject({
+      ceiling: 90,
+      style: undefined,
+      abbreviations: undefined,
+    })
   })
 
   /**
@@ -280,39 +286,22 @@ describe('configuredGeometry — what the repository states', () => {
     },
   )
 
-  it('reads the abbreviations independently of the column and the doctrine', async () => {
-    const all = sandbox({
-      ...GIT,
-      '.markdownlint-cli2.jsonc':
-        '{ "config": { "MD013": { "line_length": 90 }, "SEMBR003": { "style": "semantic-breaks-only", "abbreviations": ["fig."] } } }\n',
-    })
-    expect(await configuredGeometry(all)).toMatchObject({
-      ceiling: 90,
-      style: 'semantic-breaks-only',
-      abbreviations: ['fig.'],
-    })
+  /**
+   * **Both halves of "a list of strings", and no filesystem for either.** The element
+   * check is the reason the reading exists at all — measured, `abbreviations: [42]` threw
+   * `a.toLowerCase is not a function` out of `sentence-splitter`, mid-lint — and a sandbox
+   * per case made it costly enough to test the array half only, which left the element
+   * half unpinned: dropping it kept the suite green.
+   */
+  it.each([['fig.'], [3], [['fig.', 3]], [[null]], [{}]])(
+    'states no abbreviations for %p',
+    (value) => {
+      expect(abbreviationsOf({ SEMBR003: { abbreviations: value } })).toBeUndefined()
+    },
+  )
 
-    const listOnly = sandbox({
-      ...GIT,
-      '.markdownlint.json': '{ "SEMBR003": { "abbreviations": ["fig."] } }\n',
-    })
-    expect(await configuredGeometry(listOnly)).toMatchObject({
-      ceiling: undefined,
-      style: undefined,
-      abbreviations: ['fig.'],
-    })
-    const columnOnly = sandbox({ ...GIT, '.markdownlint.json': PLAIN(90) })
-    expect((await configuredGeometry(columnOnly))?.abbreviations).toBeUndefined()
-  })
-
-  it('ignores an abbreviations value that is not a list of strings', async () => {
-    // A rule reads `Array.isArray(...) ? … : []`, so a string there is silently nothing.
-    // The formatter writes files, so it must not read `"fig."` as the list `['f','i','g','.']`.
-    const dir = sandbox({
-      ...GIT,
-      '.markdownlint.json': '{ "SEMBR003": { "abbreviations": "fig." } }\n',
-    })
-    expect((await configuredGeometry(dir))?.abbreviations).toBeUndefined()
+  it('reads an empty list as a stated empty list, which is what it is', () => {
+    expect(abbreviationsOf({ SEMBR003: { abbreviations: [] } })).toEqual([])
   })
 
   it('answers nothing when no configuration states a column', async () => {

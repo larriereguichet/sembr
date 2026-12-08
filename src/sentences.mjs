@@ -54,14 +54,31 @@ export const BOUNDARY = /[.!?;:,—»)\]]["»)\]]?\*{0,2}$/
 export const HARD_BREAK = / {2,}$|\\$/
 
 /**
+ * A rule parameter that is an added-to list of strings, or `undefined` if it is not one.
+ *
+ * **Every element, not just the array.** Measured on this tree: `abbreviations: [42]`
+ * throws `a.toLowerCase is not a function` out of `sentence-splitter`, and
+ * `function_words: [42]` throws out of the `Set` this module's own list feeds — both as an
+ * uncaught exception in the middle of a lint, not as a reported error. A bad element is
+ * not inert, and a comment of mine said it was.
+ *
+ * Shared because three places read a list this way: `SEMBR003`'s `abbreviations`,
+ * `SEMBR005`'s `function_words`, and `config.mjs` reading the first of those on the
+ * formatter's behalf. Each had its own spelling of the check and the strictest one was in
+ * the newest file.
+ */
+export const stringList = (value) =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined
+
+/**
  * Extra abbreviations, added on top of `sentence-splitter`'s built-in English
  * list so a default configuration handles French prose too — these are the stops
  * French writes mid-sentence; the rest of the tool is language-agnostic. Both the
- * rule and the formatter start from this list, so the defaults keep them in step;
- * the rule's `abbreviations` config adds more (exposing these as an option is a
- * possible future feature). The bin (`sembr-format`) has no config, so a new
- * abbreviation the corpus needs belongs HERE, or the formatter falls out of step
- * with the rule.
+ * rule and the formatter start from this list, so the defaults keep them in step, and
+ * `SEMBR003`'s `abbreviations` adds to it on both sides — `sembr-format` reads that key
+ * out of the markdownlint configuration, which it did not until it was caught breaking
+ * after a `fig.` the reader had declared. An abbreviation every corpus needs still belongs
+ * HERE; one a single repository needs belongs in its configuration.
  */
 export const DEFAULT_ABBREVIATIONS = ['p.', 'ex.', 'cf.', 'réf.', 'env.', 'M.', 'Mme', 'éd.']
 
@@ -257,7 +274,7 @@ const CLOSER = new RegExp(
  * Each node keeps `sentence-splitter`'s shape — `type`, `raw`, and a `range`
  * addressing `text` — so a merged sentence reads exactly as an original.
  */
-export function sentencesOf(text, extra = []) {
+export function sentencesOf(text, extra) {
   const known = [...DEFAULT_ABBREVIATIONS, ...extra]
   const spans = emphasisSpans(text)
   const straddles = (end, start) => spans.some(([s, e]) => s < start && e > end)
@@ -305,8 +322,14 @@ export function sentencesOf(text, extra = []) {
  * `gap` the whitespace before the next. This is the boundary SEMBR003 reports and
  * the one the formatter's self-check refuses to emit; sharing it keeps the rule
  * and the formatter reading a mid-line end the same way, by construction.
+ *
+ * `extra` is required, and that is the point: it defaulted to `[]`, which made "split a
+ * sentence without consulting the configuration" a legal silent call on the one seam that
+ * exists to keep the two tools in step. Three call sites took the offer. Omitted now, the
+ * spread throws on the first run instead of rewriting a tree differently from what the
+ * rule reports — pass `[]` where there is genuinely nothing configured.
  */
-export function midLineEnds(masked, extra = []) {
+export function midLineEnds(masked, extra) {
   const ends = []
   const sentences = sentencesOf(masked, extra)
   for (const sentence of sentences.slice(0, -1)) {

@@ -208,7 +208,7 @@ const CODE_SPAN = /(`+)[\s\S]*?\1(?!`)/g
  * bail-out fire on each one and emit the whole group unbroken — a 98-column line under a
  * width of 60. Deferring to a rule that stands aside is deferring to nothing.
  */
-function ruleFlags(line, packing, abbreviations) {
+function ruleFlags(line, { packSentences: packing, abbreviations }) {
   const masked = line.replace(CODE_SPAN, (span) => 'x'.repeat(span.length))
   const prefix = LEAD.exec(masked)?.[0].length ?? 0
   if (ORPHAN_PUNCTUATION.includes(masked[prefix])) return true // SEMBR001
@@ -262,13 +262,8 @@ function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
  * before with a space — so splitting a finished line back on spaces would un-glue it
  * and could open the next line on a `».`.
  */
-function wrap(
-  text,
-  firstPrefix,
-  contPrefix,
-  restore,
-  { width, minLine, packSentences: packing, abbreviations },
-) {
+function wrap(text, firstPrefix, contPrefix, restore, geometry) {
+  const { width, minLine } = geometry
   const tokens = tokenize(text, restore)
   /** A run's index decides its prefix, and that is the only thing that decides it. */
   const prefixAt = (i) => (i === 0 ? firstPrefix : contPrefix)
@@ -341,7 +336,7 @@ function wrap(
   }
 
   const lines = runs.map((run, i) => prefixAt(i) + escapeLead(run.join(' ')))
-  if (lines.length > 1 && lines.some((line) => ruleFlags(line, packing, abbreviations))) {
+  if (lines.length > 1 && lines.some((line) => ruleFlags(line, geometry))) {
     return [firstPrefix + escapeLead(tokens.join(' '))]
   }
   return lines

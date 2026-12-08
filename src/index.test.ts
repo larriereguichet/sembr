@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { applyFixes } from 'markdownlint'
-import { lint } from 'markdownlint/promise'
 import { describe, expect, it } from 'vitest'
+import { check, enforcing, fix } from './fixtures/rules'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { render } from './format.mjs'
-// @ts-expect-error — the rules are plain ESM JavaScript, shipped as-is.
-import rules from './index.mjs'
 
 const NBSP = ' '
 const THIN_NBSP = ' '
@@ -13,21 +11,6 @@ const THIN_NBSP = ' '
 // `render` — the document as the reader sees it, which no fix may change — is
 // imported from the formatter so the rule tests and the shipped code agree on
 // what "the rendered output" is.
-
-/** Run one rule over a document and return what it reported. */
-async function check(rule: string, markdown: string, config: Record<string, unknown> = {}) {
-  const results = await lint({
-    strings: { doc: markdown },
-    customRules: rules,
-    config: { default: false, [rule]: Object.keys(config).length > 0 ? config : true },
-  })
-  return results.doc
-}
-
-/** Run one rule and apply every fix it offers, as `--fix` would. */
-async function fix(rule: string, markdown: string) {
-  return applyFixes(markdown, await check(rule, markdown))
-}
 
 describe('SEMBR001 — orphan punctuation', () => {
   it('reports a line opening on punctuation the previous one lost', async () => {
@@ -165,7 +148,11 @@ describe('corpus', () => {
   // mixed document can say where a rule fires, never where it must not.
   const english = readFileSync(new URL('./fixtures/corpus.md', import.meta.url), 'utf8')
   const french = readFileSync(new URL('./fixtures/corpus.fr.md', import.meta.url), 'utf8')
-  const both = [english, french]
+  /** Named, because a loop over both reports a failing test and not a failing fixture. */
+  const both: [string, string][] = [
+    ['corpus.md', english],
+    ['corpus.fr.md', french],
+  ]
 
   it('reports the French spacing, and only where it is missing', async () => {
     const errors = await check('SEMBR002', french)
@@ -193,26 +180,25 @@ describe('corpus', () => {
     expect(await lines(french)).toEqual([20])
   })
 
-  it('finds nothing to say about breaks that were made correctly', async () => {
-    for (const corpus of both) {
-      expect(await check('SEMBR001', corpus)).toHaveLength(0)
-      expect(await check('SEMBR004', corpus)).toHaveLength(0)
-    }
+  it.each(both)('finds nothing to say about the breaks in %s', async (_name, corpus) => {
+    expect(await check('SEMBR001', corpus)).toHaveLength(0)
+    expect(await check('SEMBR004', corpus)).toHaveLength(0)
   })
 
-  it("leaves the rendered output untouched — the specification's only MUST NOT", async () => {
-    // SemBr 1.0, rule 2: "A semantic line break MUST NOT alter the final
-    // rendered output of the document." Both fixable rules are checked against
-    // the renderer rather than against a reading of the code.
-    for (const corpus of both) {
+  it.each(both)(
+    "leaves %s's rendered output untouched — the only MUST NOT",
+    async (_name, corpus) => {
+      // SemBr 1.0, rule 2: "A semantic line break MUST NOT alter the final
+      // rendered output of the document." Both fixable rules are checked against
+      // the renderer rather than against a reading of the code.
       const fixed = applyFixes(corpus, [
         ...(await check('SEMBR002', corpus)),
         ...(await check('SEMBR003', corpus)),
       ])
       expect(fixed).not.toBe(corpus)
       expect(render(fixed)).toBe(render(corpus))
-    }
-  })
+    },
+  )
 })
 
 describe('SEMBR003 — the per-line/whole-block seam', () => {
@@ -247,12 +233,7 @@ describe('SEMBR003 — the break style', () => {
   it('answers to all three of its names as a configuration key', async () => {
     const doc = '# T\n\nUne phrase. Une autre.\n'
     for (const key of ['SEMBR003', 'sembr-break-style', 'sembr-one-sentence-per-line']) {
-      const results = await lint({
-        strings: { doc },
-        customRules: rules,
-        config: { default: false, [key]: true },
-      })
-      expect(results.doc, key).toHaveLength(1)
+      expect(await check(key, doc), key).toHaveLength(1)
     }
   })
 
@@ -398,12 +379,8 @@ describe('SEMBR005 — the function-word tell', () => {
    */
   it('is off under the switch the enforcing rules share', async () => {
     const doc = '# T\n\nUne ligne qui finit sur the\nla suite de la phrase.\n'
-    const enforcing = await lint({
-      strings: { doc },
-      customRules: rules,
-      config: { default: false, sembr: true, SEMBR002: false },
-    })
-    expect(enforcing.doc.filter((e) => e.ruleNames[0] === 'SEMBR005')).toEqual([])
+    const reported = await enforcing(doc)
+    expect(reported.filter((e) => e.ruleNames[0] === 'SEMBR005')).toEqual([])
     expect(await check('SEMBR005', doc)).toHaveLength(1)
   })
 })

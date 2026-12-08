@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs'
-import { applyFixes } from 'markdownlint'
-import { lint } from 'markdownlint/promise'
 import { describe, expect, it } from 'vitest'
+import { check, enforcing, fix, tally } from './fixtures/rules'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
 import { DEFAULTS, format, render } from './format.mjs'
-// @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import rules from './index.mjs'
+
+/** The package default, and the ceiling a 120-column repository sets. */
+const CEILINGS = [100, 120]
+
+/**
+ * The lines a ceiling and `minLine` apply to: prose, which a blank line and a heading are
+ * not. One definition, because the two reference texts measure the same claim — stated
+ * twice, a fixture growing a construct the filter must skip would silently leave the two
+ * measuring different sets, both green.
+ */
+const prose = (text: string) =>
+  text.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#'))
 
 /** Every reflow must leave the rendered document identical (SemBr rule 2). */
 const stable = (source: string) => {
@@ -14,23 +23,10 @@ const stable = (source: string) => {
   return out
 }
 
-/**
- * The lockstep contract: what the formatter emits, the rules accept. Run under
- * the DEFAULT sembr configuration — no per-test abbreviations — because that is
- * the configuration a divergence would slip through.
- */
-async function sembrErrors(markdown: string) {
-  const results = await lint({
-    strings: { doc: markdown },
-    customRules: rules,
-    config: { default: false, sembr: true, SEMBR002: false },
-  })
-  return results.doc
-}
-
+/** The lockstep contract: what the formatter emits, the rules accept. */
 const lockstep = async (source: string) => {
   const out = stable(source)
-  expect(await sembrErrors(out)).toHaveLength(0)
+  expect(await enforcing(out)).toHaveLength(0)
   return out
 }
 
@@ -441,9 +437,6 @@ describe('the width and the minimum line are arguments, not an environment', () 
 describe('the reference text — the MIT licence, reflowed', () => {
   const licence = readFileSync(new URL('./fixtures/licence.md', import.meta.url), 'utf8')
 
-  /** The ceilings that matter: the package default, and the one a 120-column repo sets. */
-  const CEILINGS = [100, 120]
-
   it.each(CEILINGS)('leaves the rendered licence identical at %i columns', (width) => {
     // On a licence this is the check that counts: the words are the artefact, and a
     // reflow that altered one would be a modified licence. The render comparison is
@@ -464,15 +457,13 @@ describe('the reference text — the MIT licence, reflowed', () => {
    * to rewrite, which is what `sembr-format`'s report is for.
    */
   it.each(CEILINGS)('keeps every line inside %i columns and above the minimum', (width) => {
-    const lines = format(licence, { width })
-      .split('\n')
-      .filter((line) => line.trim() !== '' && !line.startsWith('#'))
+    const lines = prose(format(licence, { width }))
     expect(lines.filter((line) => line.length > width)).toEqual([])
     expect(lines.filter((line) => line.length < DEFAULTS.minLine)).toEqual([])
   })
 
   it.each(CEILINGS)('is accepted by the rules it formats for, at %i columns', async (width) => {
-    expect(await sembrErrors(format(licence, { width }))).toHaveLength(0)
+    expect(await enforcing(format(licence, { width }))).toHaveLength(0)
   })
 
   /**
@@ -544,47 +535,24 @@ describe('the reference text — the MIT licence, reflowed', () => {
  * line that ends where it thinks no sentence does.
  */
 describe('format — the abbreviations a configuration states', () => {
-  const SOURCE = 'Voir fig. 3 pour le détail complet de la question qui nous occupe ici.'
+  // `p.` is shipped in `DEFAULT_ABBREVIATIONS` and `fig.` is not, so one fixture pins
+  // both claims: the declared list is honoured, and it adds to the shipped one rather
+  // than replacing it — a replacement would break after `p.`.
+  const SOURCE = 'Voir p. 12 et fig. 3 pour le détail de la question qui nous occupe ici.'
+  const DECLARED = { width: 200, abbreviations: ['fig.'] }
 
-  const reported = async (doc: string, config: Record<string, unknown>) =>
-    (
-      await lint({
-        strings: { doc },
-        customRules: rules,
-        config: { default: false, SEMBR003: config },
-      })
-    ).doc
-
-  it('breaks after an abbreviation nobody declared, as the rule reports it', async () => {
+  it('breaks after an abbreviation nobody declared, and only there', async () => {
     expect(format(SOURCE, { width: 200 })).toBe(
-      'Voir fig.\n3 pour le détail complet de la question qui nous occupe ici.',
+      'Voir p. 12 et fig.\n3 pour le détail de la question qui nous occupe ici.',
     )
-    expect(await reported(SOURCE, {})).toHaveLength(1)
+    expect(await check('SEMBR003', SOURCE)).toHaveLength(1)
   })
 
   it('leaves the sentence whole once the configuration declares it', async () => {
-    expect(format(SOURCE, { width: 200, abbreviations: ['fig.'] })).toBe(SOURCE)
-    expect(await reported(SOURCE, { abbreviations: ['fig.'] })).toHaveLength(0)
-  })
-
-  it('adds to the shipped French list rather than replacing it', () => {
-    // `p.` is in `DEFAULT_ABBREVIATIONS`; declaring another must not cost it.
-    const source = 'Voir p. 12 et fig. 3 pour la suite de cette affaire déjà bien longue.'
-    expect(format(source, { width: 200, abbreviations: ['fig.'] })).toBe(source)
+    expect(format(SOURCE, DECLARED)).toBe(SOURCE)
+    expect(await check('SEMBR003', SOURCE, { abbreviations: ['fig.'] })).toHaveLength(0)
   })
 })
-
-/** How many times each rule this package ships fires, by identifier — `SEMBR005` included. */
-async function tally(markdown: string) {
-  const results = await lint({
-    strings: { doc: markdown },
-    customRules: rules,
-    config: { default: false, sembr: true, 'sembr-measure': true },
-  })
-  const counts: Record<string, number> = {}
-  for (const { ruleNames } of results.doc) counts[ruleNames[0]] = (counts[ruleNames[0]] ?? 0) + 1
-  return counts
-}
 
 /**
  * The second reference text: the *Déclaration des droits de la femme et de la citoyenne*,
@@ -610,19 +578,19 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   /** The document, without the provenance header that is not part of it. */
   const declaration = fixture.slice(fixture.indexOf('# '))
 
-  /** The package default, and the one a 120-column repository sets. */
-  const CEILINGS = [100, 120]
-
-  const prose = (text: string) =>
-    text.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#'))
-
   it.each(CEILINGS)('leaves the rendered declaration identical at %i columns', (width) => {
     expect(render(format(declaration, { width }))).toBe(render(declaration))
   })
 
-  it.each(CEILINGS)('reflows 78 lines into semantic ones at %i columns', (width) => {
+  it('is 78 lines of one-paragraph-per-line prose', () => {
     expect(declaration.split('\n')).toHaveLength(78)
-    expect(format(declaration, { width }).split('\n')).toHaveLength(width === 100 ? 133 : 123)
+  })
+
+  it.each([
+    [100, 133],
+    [120, 123],
+  ])('reflows into %i-column lines, %i of them', (width, lines) => {
+    expect(format(declaration, { width }).split('\n')).toHaveLength(lines)
   })
 
   it.each(CEILINGS)('leaves no line under the minimum at %i columns', (width) => {
@@ -650,7 +618,7 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   })
 
   it.each(CEILINGS)('is accepted by the rules it formats for, at %i columns', async (width) => {
-    expect(await sembrErrors(format(declaration, { width }))).toHaveLength(0)
+    expect(await enforcing(format(declaration, { width }))).toHaveLength(0)
   })
 
   /**
@@ -672,12 +640,7 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
    * a word its list does not hold.
    */
   it('fixes the spacing, then reflows, and the render holds through both', async () => {
-    const spacing = await lint({
-      strings: { doc: declaration },
-      customRules: rules,
-      config: { default: false, SEMBR002: true },
-    })
-    const spaced = applyFixes(declaration, spacing.doc)
+    const spaced = await fix('SEMBR002', declaration)
     // Escaped rather than typed: both are invisible in a source file, and the difference
     // between them is the whole assertion.
     expect([...spaced].filter((c) => c === '\u00a0')).toHaveLength(4)

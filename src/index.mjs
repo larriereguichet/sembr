@@ -20,6 +20,7 @@ import {
   LEADING_MARKUP,
   ORPHAN_PUNCTUATION,
   midLineEnds,
+  stringList,
 } from './sentences.mjs'
 import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.mjs'
 
@@ -215,7 +216,7 @@ const breakStyle = {
     // abbreviations and the shared stitching, so a line the formatter emits is a
     // line this rule accepts. The default list is English-plus-French;
     // `abbreviations` adds to it rather than replacing it.
-    const extra = Array.isArray(params.config.abbreviations) ? params.config.abbreviations : []
+    const extra = stringList(params.config.abbreviations) ?? []
     // **The lines the formatter would touch, asked positively.** This subtracted
     // `atxHeading` from the prose lines by hand, which is an attempt to name the
     // formatter's paragraph set and misses at one seam: a *setext* heading
@@ -299,7 +300,7 @@ const columnChosenBreak = {
   tags: ['sembr-measure'],
   parser: 'micromark',
   function: (params, onError) => {
-    const extra = Array.isArray(params.config.function_words) ? params.config.function_words : []
+    const extra = stringList(params.config.function_words) ?? []
     const words = new Set([...DEFAULT_FUNCTION_WORDS, ...extra].map((w) => w.toLowerCase()))
     // A paragraph's last line ends because the paragraph does, not because anything chose
     // to break there.
