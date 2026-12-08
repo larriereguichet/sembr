@@ -58,6 +58,40 @@ describe('SEMBR002 — non-breaking spaces', () => {
   })
 })
 
+describe('SEMBR006 — a stray non-breaking space', () => {
+  /**
+   * The inverse of `SEMBR002`, and its complement: that rule reports an ordinary space
+   * where French typography wants a non-breaking one, this one a non-breaking space where
+   * nothing wants it. Invisible in the source, and a place the line cannot break — which
+   * is a break decided by a character nobody can see.
+   */
+  it('reports one in the middle of a sentence and makes it ordinary', async () => {
+    const doc = 'Deux\u00a0mots collés par une insécable que rien ne demande ici.'
+    expect(await check('SEMBR006', doc)).toHaveLength(1)
+    expect(await fix('SEMBR006', doc)).toBe(
+      'Deux mots collés par une insécable que rien ne demande ici.',
+    )
+  })
+
+  it('reports a thin one too, and the French spacing keeps both', async () => {
+    expect(await check('SEMBR006', 'Deux\u202fmots, et rien de plus.')).toHaveLength(1)
+    expect(await check('SEMBR006', 'Deux règles\u00a0: une\u202f; et une autre !')).toHaveLength(0)
+    // The space *before* an opening guillemet is an ordinary word space: the mark binds
+    // to the word after it, which is why `SEMBR002` only ever fixes the one that follows.
+    expect(await check('SEMBR006', 'Il a dit «\u00a0oui\u00a0» hier soir.')).toHaveLength(0)
+    expect(await check('SEMBR006', 'Il a dit\u00a0« oui » hier soir.')).toHaveLength(1)
+  })
+
+  it('leaves one inside a code span alone, where it is a literal', async () => {
+    expect(await check('SEMBR006', 'La valeur `a\u00a0b` est littérale.')).toHaveLength(0)
+  })
+
+  it('is one of the enforcing rules, so the switch they share turns it on', async () => {
+    const reported = await enforcing('Deux\u00a0mots collés par une insécable, et la suite.')
+    expect(reported.map((e) => e.ruleNames[0])).toContain('SEMBR006')
+  })
+})
+
 describe('SEMBR003 — one sentence per line', () => {
   it('reports a sentence ending mid-line and breaks it', async () => {
     const doc = 'La première. La seconde.'

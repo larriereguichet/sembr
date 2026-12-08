@@ -1,6 +1,6 @@
 # markdownlint-rule-sembr
 
-Five [markdownlint](https://github.com/DavidAnson/markdownlint)
+Six [markdownlint](https://github.com/DavidAnson/markdownlint)
 rules in support of [semantic line breaks](https://sembr.org):
 breaking a line at a boundary of meaning rather than at a fixed column.
 
@@ -14,6 +14,7 @@ These check what a machine can decide around the break.
 | [`SEMBR003`](#sembr003---semantic-line-break-style) | `sembr-break-style` | ✓ |
 | [`SEMBR004`](#sembr004---a-code-span-is-split-across-lines) | `sembr-split-inline-span` | |
 | [`SEMBR005`](#sembr005---a-line-ends-on-a-function-word-so-the-break-fell-mid-clause) | `sembr-column-chosen-break` | |
+| [`SEMBR006`](#sembr006---a-non-breaking-space-where-nothing-requires-one) | `sembr-stray-non-breaking-space` | ✓ |
 
 ## Install
 
@@ -37,7 +38,7 @@ In `.markdownlint-cli2.jsonc`:
 }
 ```
 
-**The rules are opt-out, not opt-in.** Loading `customRules` enables all five,
+**The rules are opt-out, not opt-in.** Loading `customRules` enables all six,
 as it does for any markdownlint rule: with `"default": true`,
 or with no `config` at all, they are on.
 Name the ones you do not want.
@@ -97,6 +98,40 @@ Deux règles : une ; et une autre !
 > Some teams would rather keep ordinary spaces in Markdown and apply French spacing when
 > rendering; this rule is off in such a repository, which is what `"SEMBR002": false` is
 > for.
+
+### `SEMBR006` - A non-breaking space where nothing requires one
+
+Tags: `whitespace`, `sembr`
+
+Aliases: `sembr-stray-non-breaking-space`
+
+Fixable: violations can be fixed by tooling
+
+The inverse of `SEMBR002`, and its complement.
+That rule reports an ordinary space where French typography requires a non-breaking one;
+this one reports the same character where nothing requires it.
+
+It is invisible in a source file and it forbids a break where it sits,
+so one nobody asked for is a break decided by a character nobody can see —
+which is this package's subject from the other side.
+They arrive by paste, out of a word processor or a page where `&nbsp;` was markup.
+
+```markdown
+<!-- Triggers: the space between the two words is U+00A0 -->
+Deux mots collés par une insécable que rien ne demande.
+
+<!-- Passes: every non-breaking space sits where a mark asks for one -->
+Deux règles : une ; et il a dit « oui » hier.
+```
+
+The space **before** an opening `«` is an ordinary word space —
+the mark binds to the word that follows it, which is why `SEMBR002` only ever fixes
+the one after.
+
+A non-breaking space of the wrong width is not this rule's business.
+U+00A0 before a `;` departs from the convention `SEMBR002`'s fix applies,
+but it is still a required position,
+and reporting correct-if-unidiomatic typography is not what this package is for.
 
 ### `SEMBR003` - Semantic line break style
 
@@ -460,7 +495,7 @@ What this package covers, and what it does not:
 | 5 | A break **SHOULD** occur after an independent clause (`,` `;` `:` `—`) | **No rule.** Deciding whether a comma separates independent clauses is the part no rule answers — but `sembr-format` prefers those marks whenever it must break, and `SEMBR005` counts the lines that end on a function word instead |
 | 1, 3, 6, 7, 8, 10, 11 | MAY and SHOULD, on grouping and emphasis | Editorial: not machine-checkable |
 
-`SEMBR001`, `SEMBR002` and `SEMBR004` are outside the specification.
+`SEMBR001`, `SEMBR002`, `SEMBR004` and `SEMBR006` are outside the specification.
 It says where a break should fall; they say what a break must not damage on its way.
 `SEMBR005` is outside it too, and in the other direction:
 it measures how often a break fell where the column chose rather than the meaning,

@@ -563,8 +563,16 @@ describe('format — the French spacing', () => {
     }
   })
 
+  it('makes a stray non-breaking space ordinary, which is `SEMBR006`', async () => {
+    const source = 'Deux\u00a0mots collés par une insécable que rien ne demande, et la suite.'
+    const out = format(source, { width: 100 })
+    expect(out).toBe('Deux mots collés par une insécable que rien ne demande, et la suite.')
+    expect(await check('SEMBR006', out)).toHaveLength(0)
+    expect(render(out)).toBe(render(source))
+  })
+
   it('keeps the ordinary spaces when the configuration turns the rule off', () => {
-    const source = 'Deux règles : une ; et une autre, pour que la ligne soit assez longue.'
+    const source = 'Deux règles : une ; et une autre\u00a0longue, pour la ligne entière.'
     expect(format(source, { width: 100, spacing: false })).toBe(source)
   })
 })

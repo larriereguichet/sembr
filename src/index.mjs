@@ -22,7 +22,14 @@ import {
   midLineEnds,
   stringList,
 } from './sentences.mjs'
-import { NBSP, SPACING_NAMES, THIN_NBSP, spacingEdits } from './spacing.mjs'
+import {
+  NBSP,
+  SPACING_NAMES,
+  STRAY_NAMES,
+  THIN_NBSP,
+  missingSpaces,
+  straySpaces,
+} from './spacing.mjs'
 import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.mjs'
 
 /**
@@ -116,7 +123,7 @@ const nonBreakingSpace = {
     eachProseLine(params, (masked, source, lineNumber) => {
       // Where they go is `spacing.mjs`'s to say, because `sembr-format` applies the same
       // substitution to a block it reflows: a document it has written satisfies this rule.
-      for (const { index, insert, mark } of spacingEdits(masked)) {
+      for (const { index, insert, mark } of missingSpaces(masked)) {
         onError({
           lineNumber,
           detail:
@@ -129,6 +136,41 @@ const nonBreakingSpace = {
             deleteCount: 1,
             insertText: insert === THIN_NBSP ? THIN_NBSP : NBSP,
           },
+        })
+      }
+    })
+  },
+}
+
+/**
+ * The inverse of `SEMBR002`, and the reason both live in `spacing.mjs`: that rule reports
+ * an ordinary space where French typography requires a non-breaking one, this one the same
+ * character where nothing requires it.
+ *
+ * It is invisible in a source file and it forbids a break where it sits, so one nobody
+ * asked for is a break decided by a character nobody can see — which is this package's
+ * subject from the other side. They arrive by paste, out of a word processor or a page
+ * where `&nbsp;` was markup.
+ *
+ * A space inside a code span is a literal, so this reads the masked line as `SEMBR002`
+ * does. **A non-breaking space of the wrong width is not this rule's business**: U+00A0
+ * before a `;` departs from the convention `SEMBR002`'s fix applies, but it is still a
+ * required position, and reporting correct-if-unidiomatic typography is not what this
+ * package is for.
+ */
+const strayNonBreakingSpace = {
+  names: STRAY_NAMES,
+  description: 'A non-breaking space where nothing requires one',
+  tags: ['whitespace', 'sembr'],
+  parser: 'micromark',
+  function: (params, onError) => {
+    eachProseLine(params, (masked, source, lineNumber) => {
+      for (const { index, character } of straySpaces(masked)) {
+        onError({
+          lineNumber,
+          detail: `A ${character === NBSP ? 'U+00A0' : 'U+202F'} sits where no mark asks for one: use an ordinary space`,
+          context: source.slice(Math.max(0, index - 20), index + 20).trim(),
+          fixInfo: { editColumn: index + 1, deleteCount: 1, insertText: ' ' },
         })
       }
     })
@@ -331,4 +373,11 @@ const columnChosenBreak = {
   },
 }
 
-export default [orphanPunctuation, nonBreakingSpace, breakStyle, splitInlineSpan, columnChosenBreak]
+export default [
+  orphanPunctuation,
+  nonBreakingSpace,
+  strayNonBreakingSpace,
+  breakStyle,
+  splitInlineSpan,
+  columnChosenBreak,
+]
