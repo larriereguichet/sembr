@@ -38,12 +38,19 @@ export async function fix(rule: string, markdown: string) {
  * **Every enforcing rule, `SEMBR002` included**, which the formatter satisfies since it
  * applies that rule's own substitution. `SEMBR005` is absent by its own tag, which is the
  * point of that tag.
+ *
+ * `style` states the doctrine the document was written under, and is needed wherever the
+ * formatter packed: linted under the default doctrine, a packed document reports every
+ * packed line, so leaving it out makes a lockstep assertion measure the test rather than
+ * the tool. Spread **after** the tag, which is the order markdownlint settles — a tag is
+ * a configuration key like a name or an alias, and the last spelling wins, so a `sembr`
+ * placed after a rule's own object would overwrite it and silently restore the default.
  */
-export async function enforcing(markdown: string) {
+export async function enforcing(markdown: string, style?: string) {
   const results = await lint({
     strings: { doc: markdown },
     customRules: rules,
-    config: { default: false, sembr: true },
+    config: { default: false, sembr: true, ...(style ? { SEMBR003: { style } } : {}) },
   })
   return results.doc
 }
