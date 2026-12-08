@@ -23,6 +23,15 @@
  */
 export const SPACING_NAMES = ['SEMBR002', 'sembr-non-breaking-space']
 
+/**
+ * One space this typography forbids: where it is, what replaces it, and which mark asked.
+ *
+ * `index` reads all three — the offset becomes a `fixInfo`'s column, the character its
+ * `insertText`, the mark its message — and `format` reads the first two. Named so the
+ * two consumers cannot come to disagree about the shape they read.
+ */
+export type SpacingEdit = { index: number; insert: string; mark: string }
+
 /** The two spaces French typography distinguishes, named so they stay visible. */
 export const NBSP = '\u00a0'
 export const THIN_NBSP = '\u202f'
@@ -51,8 +60,8 @@ const AFTER_OPENER = new RegExp(`${OPENER} `, 'g')
  * asked for it. Read on a masked line by both callers, so a colon inside a code span is
  * not typography.
  */
-export function spacingEdits(text) {
-  const edits = []
+export function spacingEdits(text: string): SpacingEdit[] {
+  const edits: SpacingEdit[] = []
   // An ordinary space before these is wrong in French (the line may break there) and does
   // not occur in English, so one rule serves both languages.
   for (const match of text.matchAll(BEFORE_MARK)) {
@@ -70,7 +79,7 @@ export function spacingEdits(text) {
   // had one, and the rule handed `markdownlint --fix` two `fixInfo` with the same
   // `editColumn` to resolve. The mark's reading wins, being the one that states a width —
   // `THIN` is a property of the mark — and it is first because `BEFORE_MARK` runs first.
-  const claimed = new Map()
+  const claimed = new Map<number, SpacingEdit>()
   for (const edit of edits) if (!claimed.has(edit.index)) claimed.set(edit.index, edit)
   return [...claimed.values()].sort((a, b) => a.index - b.index)
 }
@@ -84,7 +93,7 @@ export function spacingEdits(text) {
  * such a span — a sentence can end inside one, and `SEMBR002` reports the space there —
  * so a caller masking emphasis would miss what the rule reports.
  */
-export function spaced(text, view) {
+export function spaced(text: string, view: string): string {
   const edits = spacingEdits(view)
   if (edits.length === 0) return text
   let out = ''

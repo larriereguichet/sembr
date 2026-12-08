@@ -24,7 +24,7 @@ import {
   midLineEnds,
   sentencesOf,
 } from './sentences.mjs'
-import { spaced } from './spacing.mjs'
+import { spaced } from './spacing.ts'
 
 /**
  * The settings: three numbers that decide where a line may break, and the one list that

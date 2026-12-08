@@ -22,7 +22,7 @@ import {
   midLineEnds,
   stringList,
 } from './sentences.mjs'
-import { OPENER, SPACING_NAMES, spacingEdits } from './spacing.mjs'
+import { OPENER, SPACING_NAMES, spacingEdits } from './spacing.ts'
 import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.ts'
 
 /**
@@ -147,7 +147,7 @@ const nonBreakingSpace = {
   parser: 'micromark',
   function: (params, onError) => {
     eachProseLine(params, (masked, source, lineNumber) => {
-      // Where they go is `spacing.mjs`'s to say, because `sembr-format` applies the same
+      // Where they go is `spacing.ts`'s to say, because `sembr-format` applies the same
       // substitution to a block it reflows: a document it has written satisfies this rule.
       for (const { index, insert, mark } of spacingEdits(masked)) {
         onError({
@@ -157,7 +157,7 @@ const nonBreakingSpace = {
               ? `An ordinary space follows "${mark}": use a non-breaking one`
               : `An ordinary space precedes "${mark}": use a non-breaking one`,
           context: source.slice(Math.max(0, index - 20), index + 20).trim(),
-          // The character is `spacing.mjs`'s to choose: re-deriving it here would let a
+          // The character is `spacing.ts`'s to choose: re-deriving it here would let a
           // third one write differently through `--fix` than through the formatter.
           fixInfo: { editColumn: index + 1, deleteCount: 1, insertText: insert },
         })

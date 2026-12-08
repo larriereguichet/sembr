@@ -21,7 +21,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stringList } from './sentences.mjs'
-import { SPACING_NAMES } from './spacing.mjs'
+import { SPACING_NAMES } from './spacing.ts'
 import { BREAK_STYLE_NAMES } from './styles.ts'
 
 /**
