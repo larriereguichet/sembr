@@ -21,7 +21,7 @@ import {
   ORPHAN_PUNCTUATION,
   midLineEnds,
   stringList,
-} from './sentences.mjs'
+} from './sentences.ts'
 import { OPENER, SPACING_NAMES, spacingEdits } from './spacing.ts'
 import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.ts'
 

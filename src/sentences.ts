@@ -20,6 +20,28 @@ import { DefaultAbbrMarkerOptions, split as splitSentences } from 'sentence-spli
  * Blockquote markers and list bullets: markup, not the sentence. One definition
  * so the rule and the formatter carve markup from prose the same way.
  */
+/**
+ * **A half-open offset pair, and the only shape the geometry and the rules share.**
+ *
+ * An emphasis span is one; so is a sentence's `range`. Stated once because a pair of
+ * numbers says nothing about which end is which, and every consumer reads `[0]` as the
+ * start and `[1]` as the first offset past the end.
+ */
+export type Span = [number, number]
+
+/**
+ * A sentence as this module merges them, which is not quite `sentence-splitter`'s node:
+ * an abbreviation, a straddling emphasis span or an orphaned mark each make two of its
+ * nodes one of these. `raw` and `range` are kept in step by `extend`.
+ */
+export type Sentence = { type: 'Sentence'; raw: string; range: Span }
+
+/**
+ * A sentence boundary that falls mid-line, with the whitespace that follows it — which
+ * `SEMBR003` turns into a break and `ruleFlags` only counts.
+ */
+export type MidLineEnd = { end: number; gap: string }
+
 export const LEADING_MARKUP = /^(\s*(?:>\s*)*)((?:[-*+]|\d+[.)])\s+)?/
 
 /**
@@ -64,7 +86,7 @@ export const HARD_BREAK = / {2,}$|\\$/
  * The one home for the check, which `SEMBR003`'s `abbreviations`, `SEMBR005`'s
  * `function_words` and `config.mjs`'s `abbreviationsOf` all read a list through.
  */
-export const stringList = (value) =>
+export const stringList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined
 
 /**
@@ -186,7 +208,7 @@ export const DEFAULT_FUNCTION_WORDS = [
 ]
 
 /** `sentence-splitter` options with `abbreviations` folded into its own list. */
-function abbrOptions(abbreviations) {
+function abbrOptions(abbreviations: readonly string[]) {
   return {
     AbbrMarker: {
       language: {
@@ -212,7 +234,7 @@ const WORD_BOUNDARY = /[\s(«"']/
  * look-alike (`Al.`, `No.`, `Co.`, `St.`) does not silently swallow a real sentence
  * break; and `0.2.0.`, in no list, still splits.
  */
-function endsWithAbbreviation(text, abbreviations) {
+function endsWithAbbreviation(text: string, abbreviations: readonly string[]): boolean {
   const trimmed = text.trimEnd()
   return abbreviations.some((abbr) => {
     if (!trimmed.endsWith(abbr)) return false
@@ -227,7 +249,7 @@ function endsWithAbbreviation(text, abbreviations) {
  * A real parse, not a delimiter count: `5 * 3` carries no span, `*Attention*`
  * one, and `config_prod` is a word, not an underscore emphasis.
  */
-export function emphasisSpans(text) {
+export function emphasisSpans(text: string): Span[] {
   // A leading run of 4+ spaces reads as an indented code block and would hide the
   // emphasis; a wrapped list continuation arrives indented, so parse from the
   // first non-space and shift the offsets back onto the original text.
@@ -236,14 +258,15 @@ export function emphasisSpans(text) {
     .document()
     .write(preprocess()(text.slice(indent), undefined, true))
   const events = postprocess(written)
-  const spans = []
+  const spans: Span[] = []
   for (const [kind, token] of events) {
     if (kind === 'enter' && (token.type === 'emphasis' || token.type === 'strong')) {
       spans.push([token.start.offset + indent, token.end.offset + indent])
     }
   }
   // Outermost only: an emphasis nested in a strong is carried inside its atom.
-  const encloses = (o, s, e) => o[0] <= s && o[1] >= e && (o[0] < s || o[1] > e)
+  const encloses = (o: Span, s: number, e: number) =>
+    o[0] <= s && o[1] >= e && (o[0] < s || o[1] > e)
   return spans.filter((span) => !spans.some((other) => encloses(other, span[0], span[1])))
 }
 
@@ -270,17 +293,17 @@ const CLOSER = new RegExp(
  * Each node keeps `sentence-splitter`'s shape — `type`, `raw`, and a `range`
  * addressing `text` — so a merged sentence reads exactly as an original.
  */
-export function sentencesOf(text, extra) {
+export function sentencesOf(text: string, extra: readonly string[]): Sentence[] {
   const known = [...DEFAULT_ABBREVIATIONS, ...extra]
   const spans = emphasisSpans(text)
-  const straddles = (end, start) => spans.some(([s, e]) => s < start && e > end)
-  const push = (start, end) =>
+  const straddles = (end: number, start: number) => spans.some(([s, e]) => s < start && e > end)
+  const push = (start: number, end: number) =>
     merged.push({ type: 'Sentence', raw: text.slice(start, end), range: [start, end] })
-  const extend = (previous, end) => {
+  const extend = (previous: Sentence, end: number) => {
     previous.range = [previous.range[0], end]
     previous.raw = text.slice(previous.range[0], end)
   }
-  const merged = []
+  const merged: Sentence[] = []
   for (const node of splitSentences(text, abbrOptions(known))) {
     if (node.type !== 'Sentence') {
       // Whitespace between sentences is the line break to come, dropped safely.
@@ -325,8 +348,8 @@ export function sentencesOf(text, extra) {
  * rewritten differently from what the rule reports. Omitted, the spread throws. Pass `[]`
  * where nothing is configured.
  */
-export function midLineEnds(masked, extra) {
-  const ends = []
+export function midLineEnds(masked: string, extra: readonly string[]): MidLineEnd[] {
+  const ends: MidLineEnd[] = []
   const sentences = sentencesOf(masked, extra)
   for (const sentence of sentences.slice(0, -1)) {
     const end = sentence.range[1]

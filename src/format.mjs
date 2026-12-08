@@ -23,7 +23,7 @@ import {
   emphasisSpans,
   midLineEnds,
   sentencesOf,
-} from './sentences.mjs'
+} from './sentences.ts'
 import { spaced } from './spacing.ts'
 
 /**
