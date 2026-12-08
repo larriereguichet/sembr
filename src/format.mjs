@@ -237,12 +237,17 @@ function mask(text) {
  */
 const ORPHAN_LEAD = new RegExp(`^[${ORPHAN_PUNCTUATION}]`)
 /**
- * A token that is a whole block marker — a bullet `- + *`, a `>` quote, a `#`
- * heading, an ordinal `1.`, a ``` or `~~~` fence — would start that block if a
- * reflow moved it to a line start, changing the render. Glued back inline, not
- * escaped: `1\.` would read to sentence-splitter as its own sentence.
+ * A token that is a whole block marker — a bullet `- + *`, a run of `=`, a `>` quote, a
+ * `#` heading, an ordinal `1.`, a ``` or `~~~` fence — would start that block if a reflow
+ * moved it to a line start, changing the render. Glued back inline, not escaped: `1\.`
+ * would read to sentence-splitter as its own sentence.
+ *
+ * **A run of `=` underlines the line above it**, which is the one form this list was
+ * missing while carrying `-`, that character's level-two form. Measured: a `=` between two
+ * atoms wide enough to take their own lines came out alone, and the paragraph above it
+ * rendered as a level-one heading.
  */
-const BLOCK_MARKER = /^(?:[-+*]|>+|#{1,6}|\d{1,9}[.)]|`{3,}|~{3,})$/
+const BLOCK_MARKER = /^(?:[-+*]|=+|>+|#{1,6}|\d{1,9}[.)]|`{3,}|~{3,})$/
 
 /**
  * Tokens for wrapping: words, with anything that must not open a line reattached.

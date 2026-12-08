@@ -219,6 +219,25 @@ describe('format — reflow to semantic line breaks', () => {
     expect(out.split('\n').filter((line) => /\s$/.test(line))).toEqual([])
   })
 
+  /**
+   * **`=` alone on a line makes a setext heading of the line before it**, which is a
+   * render change the block-marker gluing exists to prevent — and it knew `-`, the same
+   * character's level-two form, but not `=`.
+   *
+   * Found by review on the emphasis change, and older than it: a `=` only lands alone
+   * when the tokens either side are atoms wide enough to take their own lines, which this
+   * case builds out of a tag and a link.
+   */
+  it('never leaves a lone "=" to underline the line above it', () => {
+    const source =
+      '<span data-a="b : c">x</span> = [texte](http://x.example) et la suite du texte ici.'
+    for (const width of [25, 30, 40]) {
+      const out = format(source, { width })
+      expect(render(out)).toBe(render(source))
+      expect(out.split('\n').filter((line) => line.trim() === '=')).toEqual([])
+    }
+  })
+
   it('leaves a single-character setext underline and its title alone', async () => {
     const out = await lockstep('Titre de niveau un\n=\n\nUn paragraphe de texte ici.')
     expect(out).toContain('Titre de niveau un\n=')
