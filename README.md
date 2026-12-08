@@ -257,6 +257,12 @@ It joins each prose block, splits it into sentences, and wraps each one at the l
 boundary of meaning that fits — a clause end within reach, plain filling otherwise.
 Headings, tables, code blocks and link definitions are copied through untouched.
 
+It also inserts the non-breaking spaces `SEMBR002` reports, from that rule's own module,
+which is one pass rather than two on French prose —
+and the character is what then stops a line breaking before the mark.
+A repository that would rather keep ordinary spaces says so where it says everything else,
+`"SEMBR002": false`, and the formatter reads it there.
+
 Here is the whole claim, on a document every repository holds.
 MIT's warranty disclaimer ships hard-wrapped at about 78 columns,
 three sentences over six lines, not one of them ending where the text turns:

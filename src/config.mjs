@@ -21,6 +21,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { stringList } from './sentences.mjs'
+import { SPACING_NAMES } from './spacing.mjs'
 import { BREAK_STYLE_NAMES } from './styles.mjs'
 
 /**
@@ -81,6 +82,7 @@ const MD013 = /^(?:md013|line-length)$/i
  * next time an alias is added. This branch added one.
  */
 const SEMBR003 = new RegExp(`^(?:${BREAK_STYLE_NAMES.join('|')})$`, 'i')
+const SEMBR002 = new RegExp(`^(?:${SPACING_NAMES.join('|')})$`, 'i')
 
 /**
  * What a configuration states for one rule, by any of its spellings — **the last one
@@ -131,6 +133,18 @@ export const styleOf = (config) =>
  */
 export const abbreviationsOf = (config) =>
   lastStated(config, SEMBR003, (e) => stringList(e?.abbreviations))
+
+/**
+ * `false` when a configuration turns `SEMBR002` off, `undefined` otherwise.
+ *
+ * **Only an explicit disable is read.** Whether a rule is on is markdownlint's own
+ * resolution — `default`, the tags, every alias — and a second implementation of it here
+ * would be free to diverge from the authority, which is the drift the configuration search
+ * exists to avoid. A configuration silent about the rule has not asked for ordinary
+ * spaces, so the formatter applies the substitution the rule would report.
+ */
+export const spacingOf = (config) =>
+  lastStated(config, SEMBR002, (e) => (e === false ? false : undefined))
 
 /**
  * `markdownlint`'s own `readConfig`, with markdownlint-cli2's parsers — which is what
@@ -288,6 +302,7 @@ export async function configuredGeometry(startDir) {
     ceiling: ceilingOf(settled.config),
     style: styleOf(settled.config),
     abbreviations: abbreviationsOf(settled.config),
+    spacing: spacingOf(settled.config),
     from: settled.from,
   }
 }

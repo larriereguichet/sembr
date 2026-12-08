@@ -186,6 +186,8 @@ function geometryIn(settled) {
     // and the doctrine, an abbreviation is a property of the document's language rather
     // than of the run, so there is nothing for a caller to override per invocation.
     abbreviations: settled?.abbreviations,
+    // `false` only where the configuration says so; `reflow` reads silence as the default.
+    spacing: settled?.spacing,
     from,
     refusal: refusalOf({ style, width, from, styleFrom }),
   }

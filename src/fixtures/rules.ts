@@ -35,15 +35,15 @@ export async function fix(rule: string, markdown: string) {
  *
  * The default `sembr` switch and no per-test abbreviations, because that is the
  * configuration a divergence between the formatter and the rules would slip through.
- * `SEMBR002` is off: French spacing is not a reflow's business, and the formatter neither
- * inserts nor removes it. `SEMBR005` is absent by its own tag, which is the point of that
- * tag.
+ * **Every enforcing rule, `SEMBR002` included**, which the formatter satisfies since it
+ * applies that rule's own substitution. `SEMBR005` is absent by its own tag, which is the
+ * point of that tag.
  */
 export async function enforcing(markdown: string) {
   const results = await lint({
     strings: { doc: markdown },
     customRules: rules,
-    config: { default: false, sembr: true, SEMBR002: false },
+    config: { default: false, sembr: true },
   })
   return results.doc
 }

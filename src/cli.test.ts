@@ -209,6 +209,27 @@ describe('sembr-format — the command', () => {
     })
   })
 
+  describe('the French spacing', () => {
+    const SPACED = 'Deux règles : une ; et une autre, pour que la ligne soit assez longue.\n'
+
+    it('inserts the non-breaking spaces as part of the reflow', () => {
+      const dir = tree({ 'a.md': SPACED })
+      expect(run(['a.md'], dir).status).toBe(0)
+      const out = readFileSync(join(dir, 'a.md'), 'utf8')
+      expect([...out].filter((c) => c === '\u00a0')).toHaveLength(1)
+      expect([...out].filter((c) => c === '\u202f')).toHaveLength(1)
+    })
+
+    it('keeps them ordinary when the configuration turns the rule off', () => {
+      const dir = tree({
+        'a.md': SPACED,
+        '.markdownlint.json': '{ "SEMBR002": false }\n',
+      })
+      expect(run(['a.md'], dir).status).toBe(0)
+      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(SPACED)
+    })
+  })
+
   /**
    * The abbreviations travel the same road as the doctrine, and this is the only test
    * that proves the whole road: configuration file, reader, geometry, `sentencesOf`. The

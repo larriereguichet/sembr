@@ -22,6 +22,7 @@ import {
   midLineEnds,
   stringList,
 } from './sentences.mjs'
+import { NBSP, SPACING_NAMES, THIN_NBSP, spacingEdits } from './spacing.mjs'
 import { BREAK_STYLE_NAMES, STYLES, isStyle } from './styles.mjs'
 
 /**
@@ -45,10 +46,6 @@ const MASKED_SPANS = [
   'htmlText',
   'image',
 ]
-
-/** The two spaces French typography distinguishes, named so they stay visible. */
-const NBSP = '\u00a0'
-const THIN_NBSP = '\u202f'
 
 /** Filler that keeps every offset intact and carries no punctuation. */
 const FILLER = 'x'
@@ -111,32 +108,27 @@ const orphanPunctuation = {
 }
 
 const nonBreakingSpace = {
-  names: ['SEMBR002', 'sembr-non-breaking-space'],
+  names: SPACING_NAMES,
   description: 'Ordinary space where French typography requires a non-breaking one',
   tags: ['whitespace', 'sembr'],
   parser: 'micromark',
   function: (params, onError) => {
     eachProseLine(params, (masked, source, lineNumber) => {
-      // An ordinary space before these is wrong in French (the line may break
-      // there) and does not occur in English, so one rule serves both.
-      for (const match of masked.matchAll(/ ([;:!?%»])/g)) {
+      // Where they go is `spacing.mjs`'s to say, because `sembr-format` applies the same
+      // substitution to a block it reflows: a document it has written satisfies this rule.
+      for (const { index, insert, mark } of spacingEdits(masked)) {
         onError({
           lineNumber,
-          detail: `An ordinary space precedes "${match[1]}": use U+00A0 (: ») or U+202F (; ! ? %)`,
-          context: source.slice(Math.max(0, match.index - 20), match.index + 20).trim(),
+          detail:
+            mark === '«'
+              ? 'An ordinary space follows "«": use U+00A0'
+              : `An ordinary space precedes "${mark}": use U+00A0 (: ») or U+202F (; ! ? %)`,
+          context: source.slice(Math.max(0, index - 20), index + 20).trim(),
           fixInfo: {
-            editColumn: match.index + 1,
+            editColumn: index + 1,
             deleteCount: 1,
-            insertText: ';!?%'.includes(match[1]) ? THIN_NBSP : NBSP,
+            insertText: insert === THIN_NBSP ? THIN_NBSP : NBSP,
           },
-        })
-      }
-      for (const match of masked.matchAll(/« /g)) {
-        onError({
-          lineNumber,
-          detail: 'An ordinary space follows "«": use U+00A0',
-          context: source.slice(Math.max(0, match.index - 10), match.index + 30).trim(),
-          fixInfo: { editColumn: match.index + 2, deleteCount: 1, insertText: NBSP },
         })
       }
     })

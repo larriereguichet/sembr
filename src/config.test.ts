@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 // @ts-expect-error — plain ESM JavaScript, shipped as-is.
-import { abbreviationsOf, ceilingOf, configuredGeometry } from './config.mjs'
+import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf } from './config.mjs'
 import { GIT, cleanupSandboxes, sandbox } from './fixtures/sandbox'
 
 const CLI2 = (ceiling: number) =>
@@ -301,6 +301,30 @@ describe('configuredGeometry — what the repository states', () => {
 
   it('reads an empty list as a stated empty list, which is what it is', () => {
     expect(abbreviationsOf({ SEMBR003: { abbreviations: [] } })).toEqual([])
+  })
+
+  /**
+   * **Only an explicit disable counts**, as only an explicit length counts for the column.
+   * Whether a rule is on is markdownlint's own resolution — `default`, tags, aliases — and
+   * reimplementing it here would be a second authority free to diverge from the first. A
+   * configuration that says nothing has not asked for ordinary spaces.
+   */
+  it.each([['SEMBR002'], ['sembr-non-breaking-space']])(
+    'reads the spacing turned off under %s',
+    async (key) => {
+      const dir = sandbox({ ...GIT, '.markdownlint.json': `{ "${key}": false }\n` })
+      expect((await configuredGeometry(dir))?.spacing).toBe(false)
+    },
+  )
+
+  it.each([[true], [{}], [undefined]])('says nothing about the spacing for %p', (value) => {
+    expect(spacingOf({ SEMBR002: value })).toBeUndefined()
+  })
+
+  it('says nothing about the spacing when no configuration mentions the rule', async () => {
+    expect(
+      (await configuredGeometry(sandbox({ ...GIT, '.markdownlint.json': PLAIN(90) })))?.spacing,
+    ).toBeUndefined()
   })
 
   it('answers nothing when no configuration states a column', async () => {

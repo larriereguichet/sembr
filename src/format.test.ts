@@ -295,7 +295,11 @@ describe('format — reflow to semantic line breaks', () => {
   it('does not drop a standalone punctuation mark between two sentences', async () => {
     const out = await lockstep('Il crie très fort. ! et la foule lui répond aussitôt en écho ici.')
     expect(render(out)).toContain('!')
-    expect(out).toMatch(/fort\. !/)
+    // The mark survives, glued to the sentence before it — and the space that holds it
+    // there is now U+202F, because the formatter applies `SEMBR002`'s substitution and
+    // the rule reports that space too. Asserted with the escape: `/fort\. !/` passed
+    // only while the two tools disagreed about it.
+    expect(out).toMatch(/fort\.\u202f!/)
   })
 
   it('preserves CRLF line endings rather than rewriting the whole file to LF', () => {
@@ -519,6 +523,49 @@ describe('the reference text — the MIT licence, reflowed', () => {
     expect(tells).toHaveLength(1)
     // The sentence with no comma in it, so nothing semantic could have taken the break.
     expect(tells[0]).toContain('The above copyright notice')
+  })
+})
+
+/**
+ * **One pass, not two.** The French spacing is a single-line substitution that preserves
+ * the render, so the formatter applies it rather than leaving a document that satisfies
+ * `SEMBR003` and still fails `SEMBR002`. Sharing the corrector is what lets `lockstep`
+ * assert every enforcing rule instead of switching that one off.
+ *
+ * A repository that wants ordinary spaces says so where it already says everything else,
+ * `SEMBR002: false`, and the formatter reads it there.
+ */
+describe('format — the French spacing', () => {
+  const fixture = readFileSync(new URL('./fixtures/ddfc.fr.md', import.meta.url), 'utf8')
+  const declaration = fixture.slice(fixture.indexOf('# '))
+
+  it('inserts the non-breaking spaces the rule reports, and leaves the render alone', async () => {
+    const out = format(declaration, { width: 100 })
+    expect(await check('SEMBR002', out)).toHaveLength(0)
+    expect(render(out)).toBe(render(declaration))
+    expect([...out].filter((c) => c === '\u00a0')).toHaveLength(4)
+    expect([...out].filter((c) => c === '\u202f')).toHaveLength(14)
+  })
+
+  it('leaves a mark inside a code span alone, as the rule does', async () => {
+    const source = 'La valeur `{ a : 1 }` est un objet et la ligne continue encore un peu ici.'
+    expect(format(source, { width: 100 })).toBe(source)
+  })
+
+  it('never breaks the line at the space it just made non-breaking', () => {
+    // The whole point of the character: `exemple :` is one token, so no width can put
+    // the mark alone at the head of the next line.
+    const source = 'Un mot et puis une suite assez longue pour forcer une coupe : la fin.'
+    for (const width of [30, 40, 50, 60]) {
+      for (const line of format(source, { width }).split('\n')) {
+        expect(line.trimStart().startsWith(':')).toBe(false)
+      }
+    }
+  })
+
+  it('keeps the ordinary spaces when the configuration turns the rule off', () => {
+    const source = 'Deux règles : une ; et une autre, pour que la ligne soit assez longue.'
+    expect(format(source, { width: 100, spacing: false })).toBe(source)
   })
 })
 

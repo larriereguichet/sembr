@@ -24,6 +24,7 @@ import {
   midLineEnds,
   sentencesOf,
 } from './sentences.mjs'
+import { spaced } from './spacing.mjs'
 
 /**
  * The settings: three numbers that decide where a line may break, and the one list that
@@ -72,18 +73,28 @@ import {
  * `minLine` is absolute, so it is 30 % of a line at width 100 and 15 % at 200: these
  * defaults are tuned for widths near 100, and a width far from it wants its own.
  *
- * `abbreviations` is the one setting that is not geometry: it is the language's, not the
- * layout's, and it travels here because every function that splits a sentence already
- * receives this object. It **adds to** `DEFAULT_ABBREVIATIONS` rather than replacing it,
- * exactly as `SEMBR003`'s own parameter does — the rule and the formatter have to agree
- * about where a sentence ends, or a configuration silently buys a break the reflow makes
- * and the rule does not report.
+ * Two of them are the language's rather than the layout's, and they travel here because
+ * every function that reads them already receives this object.
+ *
+ * - `abbreviations` **adds to** `DEFAULT_ABBREVIATIONS` rather than replacing it, as
+ *   `SEMBR003`'s own parameter does. The rule and the formatter have to agree about where
+ *   a sentence ends, or a configuration silently buys a break the reflow makes and the
+ *   rule does not report.
+ * - `spacing` applies `SEMBR002`'s substitution, so one pass leaves a French document
+ *   satisfying both rules. Off, the ordinary spaces are kept — which is what a repository
+ *   that writes `SEMBR002: false` has asked for.
  *
  * A line still comes out over the width when `wrap` refused to break a sentence at all —
  * every candidate was one the rule would flag, or none left a remainder worth having.
  * That is the one case the caller's limit is exceeded, and what `sembr-format` reports.
  */
-export const DEFAULTS = { width: 100, minLine: 30, packSentences: false, abbreviations: [] }
+export const DEFAULTS = {
+  width: 100,
+  minLine: 30,
+  packSentences: false,
+  abbreviations: [],
+  spacing: true,
+}
 
 /**
  * A GitHub/GitLab alert marker, which must stay alone on its line or the
@@ -262,8 +273,8 @@ function latestCut(tokens, { head, tail = ANY, onBoundary = true }) {
  * before with a space — so splitting a finished line back on spaces would un-glue it
  * and could open the next line on a `».`.
  */
-function wrap(text, firstPrefix, contPrefix, restore, geometry) {
-  const { width, minLine } = geometry
+function wrap(text, firstPrefix, contPrefix, restore, settings) {
+  const { width, minLine } = settings
   const tokens = tokenize(text, restore)
   /** A run's index decides its prefix, and that is the only thing that decides it. */
   const prefixAt = (i) => (i === 0 ? firstPrefix : contPrefix)
@@ -336,7 +347,7 @@ function wrap(text, firstPrefix, contPrefix, restore, geometry) {
   }
 
   const lines = runs.map((run, i) => prefixAt(i) + escapeLead(run.join(' ')))
-  if (lines.length > 1 && lines.some((line) => ruleFlags(line, geometry))) {
+  if (lines.length > 1 && lines.some((line) => ruleFlags(line, settings))) {
     return [firstPrefix + escapeLead(tokens.join(' '))]
   }
   return lines
@@ -364,13 +375,13 @@ function wrap(text, firstPrefix, contPrefix, restore, geometry) {
  * asked of `wrap`, not predicted, because `wrap` is what will produce it; and only when
  * the whole group no longer fits one line, which is the common case and the cheap test.
  */
-function packSentences(nodes, firstPrefix, contPrefix, restore, geometry) {
+function packSentences(nodes, firstPrefix, contPrefix, restore, settings) {
   const raws = nodes.map((node) => node.raw.trim()).filter((raw) => raw !== '')
   const groups = []
   for (const raw of raws) {
     const prefix = groups.length > 1 ? contPrefix : firstPrefix
     const open = groups[groups.length - 1]
-    if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, restore, geometry)) {
+    if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, restore, settings)) {
       groups[groups.length - 1] = `${open} ${raw}`
     } else {
       groups.push(raw)
@@ -388,13 +399,13 @@ function packSentences(nodes, firstPrefix, contPrefix, restore, geometry) {
  * came out 124 columns wide. `wrap` restores before measuring too; this has to agree with
  * it or the packing undoes the ceiling.
  */
-function fitsAfter(open, raw, prefix, contPrefix, restore, geometry) {
-  if (restore(`${prefix}${open} ${raw}`).length <= geometry.width) return true
-  const lines = wrap(open, prefix, contPrefix, restore, geometry)
+function fitsAfter(open, raw, prefix, contPrefix, restore, settings) {
+  if (restore(`${prefix}${open} ${raw}`).length <= settings.width) return true
+  const lines = wrap(open, prefix, contPrefix, restore, settings)
   const tail = lines[lines.length - 1]
   // A single line means the group did not fit at all, so there is no tail to fill.
   if (lines.length === 1) return false
-  return restore(`${tail} ${raw}`).length <= geometry.width
+  return restore(`${tail} ${raw}`).length <= settings.width
 }
 
 /**
@@ -406,7 +417,7 @@ function fitsAfter(open, raw, prefix, contPrefix, restore, geometry) {
  * stitched every seam the rule would re-split on (abbreviations, emphasis spans,
  * closing delimiters), so each node is one line, wrapped where it is too long.
  */
-function emit(block, geometry) {
+function emit(block, settings) {
   const [lead = '', quote = '', bullet = ''] = LEAD.exec(block[0]) ?? []
   const cont = quote + ' '.repeat(bullet.length)
   const out = []
@@ -421,13 +432,27 @@ function emit(block, geometry) {
     // construction. An accord by coincidence, one prefix change from a silent packing
     // error.
     let prefix = out.length === 0 ? lead : cont
-    const { masked, restore } = mask(run.join(' '))
-    const nodes = sentencesOf(masked, geometry.abbreviations)
-    const units = geometry.packSentences
-      ? packSentences(nodes, prefix, cont, restore, geometry)
+    // **The spacing is applied before masking, and read through `ATOM` alone.** `mask`
+    // hides an emphasis run as one atom, and `SEMBR002` reads inside one — a sentence can
+    // end there — so reading the masked block missed every mark inside emphasis and the
+    // lockstep tests said so. `ATOM` is the formatter's atom set without emphasis, which
+    // is the rule's view of a line. Before masking, so the non-breaking space is already
+    // in place when `tokenize` splits: the mark cannot land at the head of a line.
+    const joined = run.join(' ')
+    const { masked, restore } = mask(
+      settings.spacing
+        ? spaced(
+            joined,
+            joined.replace(ATOM, (a) => 'x'.repeat(a.length)),
+          )
+        : joined,
+    )
+    const nodes = sentencesOf(masked, settings.abbreviations)
+    const units = settings.packSentences
+      ? packSentences(nodes, prefix, cont, restore, settings)
       : nodes.map((node) => node.raw)
     for (const unit of units) {
-      out.push(...wrap(unit, prefix, cont, restore, geometry))
+      out.push(...wrap(unit, prefix, cont, restore, settings))
       prefix = cont
     }
     run = []
@@ -495,11 +520,12 @@ export function reflow(source, options = {}) {
   // nothing — the same silent no-op `cli.mjs`'s `count` guards the flags against, on the
   // package's exported API. A caller writing `format(src, { width: opts.width })` with
   // the option absent got a reflow that did nothing.
-  const geometry = {
+  const settings = {
     width: options.width ?? DEFAULTS.width,
     minLine: options.minLine ?? DEFAULTS.minLine,
     packSentences: options.packSentences ?? DEFAULTS.packSentences,
     abbreviations: options.abbreviations ?? DEFAULTS.abbreviations,
+    spacing: options.spacing ?? DEFAULTS.spacing,
   }
   // Split on every line ending micromark recognises — CRLF, a lone CR, LF — so
   // the line array matches micromark's own line counting (a lone `\r` would
@@ -539,7 +565,7 @@ export function reflow(source, options = {}) {
       continue
     }
     const before = out.length
-    out.push(...emit(body.slice(range[0] - 1, range[1]), geometry))
+    out.push(...emit(body.slice(range[0] - 1, range[1]), settings))
     for (let line = before + 1; line <= out.length; line++) prose.add(line)
     i = range[1]
   }
