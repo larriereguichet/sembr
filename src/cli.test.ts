@@ -209,25 +209,26 @@ describe('sembr-format — the command', () => {
     })
   })
 
-  describe('the French spacing', () => {
+  /**
+   * **One process over two directories, and each case is the other's control.** Apart they
+   * were two spawns of 111 ms, and the disabled one passes vacuously on its own: it asserts
+   * the output equals the input, which also holds if the bin never spaces anything.
+   * Together they also cover what neither could — that `geometryFor` caches by directory
+   * rather than by run, so one invocation can honour two configurations.
+   */
+  it('spaces where the configuration is silent and not where it says no', () => {
     const SPACED = 'Deux règles : une ; et une autre, pour que la ligne soit assez longue.\n'
-
-    it('inserts the non-breaking spaces as part of the reflow', () => {
-      const dir = tree({ 'a.md': SPACED })
-      expect(run(['a.md'], dir).status).toBe(0)
-      const out = readFileSync(join(dir, 'a.md'), 'utf8')
-      expect([...out].filter((c) => c === '\u00a0')).toHaveLength(1)
-      expect([...out].filter((c) => c === '\u202f')).toHaveLength(1)
+    const dir = tree({
+      'a.md': SPACED,
+      'off/b.md': SPACED,
+      'off/.markdownlint.json': '{ "SEMBR002": false }\n',
     })
 
-    it('keeps them ordinary when the configuration turns the rule off', () => {
-      const dir = tree({
-        'a.md': SPACED,
-        '.markdownlint.json': '{ "SEMBR002": false }\n',
-      })
-      expect(run(['a.md'], dir).status).toBe(0)
-      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(SPACED)
-    })
+    expect(run(['a.md', 'off/b.md'], dir).status).toBe(0)
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(
+      'Deux règles\u00a0: une\u202f; et une autre, pour que la ligne soit assez longue.\n',
+    )
+    expect(readFileSync(join(dir, 'off/b.md'), 'utf8')).toBe(SPACED)
   })
 
   /**

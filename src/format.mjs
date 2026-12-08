@@ -112,6 +112,21 @@ const ALERT = /^\s*>?\s*\[!\w+\]\s*$/
 const ATOM =
   /(`+)[\s\S]*?\1(?!`)|!?\[[^\]]*\]\([^)]*\)|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[^>\s]*>/g
 
+/**
+ * What the typography reading must not see, which is **not** `ATOM`.
+ *
+ * `ATOM` answers "what must not be split", so a whole `[text](url)` is one atom there and a
+ * break never falls inside it. `SEMBR002` answers a different question and masks only
+ * `resource`, the `(destination)` half: a link's text is prose, a sentence can end in it,
+ * and the rule reports a mark there. Handed `ATOM`'s view, the substitution skipped every
+ * mark inside a link text, so the formatter left a document its own rule still reported.
+ *
+ * Hence a narrow destination alternative here, with the image form kept whole and placed
+ * first: an image's alt text is not prose to the rule either.
+ */
+const NOT_TYPOGRAPHY =
+  /(`+)[\s\S]*?\1(?!`)|!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![\s\S]*?>|<[^>\s]*>/g
+
 // Placeholder delimiters are private-use characters: a bare index would be
 // indistinguishable from a number, and `12 mois` would restore as whatever atom
 // happened to be twelfth.
@@ -432,21 +447,19 @@ function emit(block, settings) {
     // construction. An accord by coincidence, one prefix change from a silent packing
     // error.
     let prefix = out.length === 0 ? lead : cont
-    // **The spacing is applied before masking, and read through `ATOM` alone.** `mask`
-    // hides an emphasis run as one atom, and `SEMBR002` reads inside one — a sentence can
-    // end there — so reading the masked block missed every mark inside emphasis and the
-    // lockstep tests said so. `ATOM` is the formatter's atom set without emphasis, which
-    // is the rule's view of a line. Before masking, so the non-breaking space is already
-    // in place when `tokenize` splits: the mark cannot land at the head of a line.
+    // **The spacing is applied before masking, and read through `NOT_TYPOGRAPHY`.** `mask`
+    // hides an emphasis run as one atom and `SEMBR002` reads inside one — a sentence can
+    // end there — so the masked block is the wrong view for typography. Before masking, so
+    // the non-breaking space is in place when `tokenize` splits and the mark cannot land
+    // at the head of a line.
     const joined = run.join(' ')
-    const { masked, restore } = mask(
-      settings.spacing
-        ? spaced(
-            joined,
-            joined.replace(ATOM, (a) => 'x'.repeat(a.length)),
-          )
-        : joined,
-    )
+    const typeset = settings.spacing
+      ? spaced(
+          joined,
+          joined.replace(NOT_TYPOGRAPHY, (span) => 'x'.repeat(span.length)),
+        )
+      : joined
+    const { masked, restore } = mask(typeset)
     const nodes = sentencesOf(masked, settings.abbreviations)
     const units = settings.packSentences
       ? packSentences(nodes, prefix, cont, restore, settings)

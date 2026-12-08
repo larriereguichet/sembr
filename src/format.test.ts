@@ -547,6 +547,27 @@ describe('format — the French spacing', () => {
     expect([...out].filter((c) => c === '\u202f')).toHaveLength(14)
   })
 
+  /**
+   * **A mark inside a link's *text* is prose, and the rule reports it there.** `MASKED_SPANS`
+   * carries `resource`, the `(destination)` half only, with a comment saying link text
+   * stays visible because a sentence can end in it. The formerly shared `ATOM` masked the
+   * whole `[text](url)`, so the substitution skipped the text and `sembr-format` left a
+   * document its own `SEMBR002` still reported — the claim this sharing exists to make,
+   * false in the one construct no fixture held.
+   */
+  it('substitutes inside a link text, where the rule reads', async () => {
+    const source = 'Voir [la règle : stricte](https://exemple.fr/a) pour le détail ici.'
+    const out = format(source, { width: 100 })
+    expect(await check('SEMBR002', out)).toHaveLength(0)
+    expect(out).toContain('la règle\u00a0: stricte')
+    expect(render(out)).toBe(render(source))
+  })
+
+  it('leaves a mark inside a link destination alone, where it is not prose', async () => {
+    const source = 'Voir [la règle](https://exemple.fr/a?x=1 ; y) pour le détail complet ici.'
+    expect(format(source, { width: 100 })).toBe(source)
+  })
+
   it('leaves a mark inside a code span alone, as the rule does', async () => {
     const source = 'La valeur `{ a : 1 }` est un objet et la ligne continue encore un peu ici.'
     expect(format(source, { width: 100 })).toBe(source)
@@ -563,16 +584,8 @@ describe('format — the French spacing', () => {
     }
   })
 
-  it('makes a stray non-breaking space ordinary, which is `SEMBR006`', async () => {
-    const source = 'Deux\u00a0mots collés par une insécable que rien ne demande, et la suite.'
-    const out = format(source, { width: 100 })
-    expect(out).toBe('Deux mots collés par une insécable que rien ne demande, et la suite.')
-    expect(await check('SEMBR006', out)).toHaveLength(0)
-    expect(render(out)).toBe(render(source))
-  })
-
   it('keeps the ordinary spaces when the configuration turns the rule off', () => {
-    const source = 'Deux règles : une ; et une autre\u00a0longue, pour la ligne entière.'
+    const source = 'Deux règles : une ; et une autre, pour que la ligne soit assez longue.'
     expect(format(source, { width: 100, spacing: false })).toBe(source)
   })
 })

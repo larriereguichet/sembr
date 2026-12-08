@@ -81,8 +81,12 @@ const MD013 = /^(?:md013|line-length)$/i
  * markdownlint's — but ours have an author, and a second declaration here would drift the
  * next time an alias is added. This branch added one.
  */
-const SEMBR003 = new RegExp(`^(?:${BREAK_STYLE_NAMES.join('|')})$`, 'i')
-const SEMBR002 = new RegExp(`^(?:${SPACING_NAMES.join('|')})$`, 'i')
+/** A rule's names as a configuration key matcher: anchored, and case-insensitive as
+ * markdownlint is. One builder, so a copy cannot drop the flag or an anchor and read a
+ * key wrong in silence. `MD013` stays literal above: those spellings are markdownlint's. */
+const named = (names) => new RegExp(`^(?:${names.join('|')})$`, 'i')
+const SEMBR003 = named(BREAK_STYLE_NAMES)
+const SEMBR002 = named(SPACING_NAMES)
 
 /**
  * What a configuration states for one rule, by any of its spellings — **the last one

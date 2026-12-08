@@ -311,9 +311,8 @@ describe('configuredGeometry — what the repository states', () => {
    */
   it.each([['SEMBR002'], ['sembr-non-breaking-space']])(
     'reads the spacing turned off under %s',
-    async (key) => {
-      const dir = sandbox({ ...GIT, '.markdownlint.json': `{ "${key}": false }\n` })
-      expect((await configuredGeometry(dir))?.spacing).toBe(false)
+    (key) => {
+      expect(spacingOf({ [key]: false })).toBe(false)
     },
   )
 
@@ -321,10 +320,8 @@ describe('configuredGeometry — what the repository states', () => {
     expect(spacingOf({ SEMBR002: value })).toBeUndefined()
   })
 
-  it('says nothing about the spacing when no configuration mentions the rule', async () => {
-    expect(
-      (await configuredGeometry(sandbox({ ...GIT, '.markdownlint.json': PLAIN(90) })))?.spacing,
-    ).toBeUndefined()
+  it('says nothing about the spacing when no key mentions the rule', () => {
+    expect(spacingOf({ MD013: { line_length: 90 } })).toBeUndefined()
   })
 
   it('answers nothing when no configuration states a column', async () => {
