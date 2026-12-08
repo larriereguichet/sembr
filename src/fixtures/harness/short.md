@@ -3,11 +3,12 @@ Invented prose, written for one property the other fixtures do not have: **short
 sentences**.
 
 The two doctrines differ only where a group can form, and a group needs sentences short
-enough to share a line. All four prose fixtures here are long-sentence prose, so measured
-over them `semantic-breaks-only` changed eight lines at a width of 100 and nothing at all
-at 60 — an axis with no signal, and both of this package's recorded packing failures out of
-reach: a group that came out at 124 columns under a ceiling of 120, and `wrap`'s bail-out
-coming out at 98 columns under a width of 60.
+enough to share a line. All four reference texts are long-sentence prose, so measured over
+them `semantic-breaks-only` changed **five lines at a width of 100, all of them in
+`corpus.md`, and nothing at all at 60** — counted index-wise, line against line, over the
+committed goldens. An axis with next to no signal, and both of this package's recorded
+packing failures out of reach: a group that came out at 124 columns under a ceiling of 120,
+and `wrap`'s bail-out coming out at 98 columns under a width of 60.
 
 So the sentences below are two or three clauses each, with clause punctuation for
 `latestCut` to find, and one long enough that a group holding it must overrun and be broken

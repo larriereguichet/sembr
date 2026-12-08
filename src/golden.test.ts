@@ -27,20 +27,46 @@ import { STYLES, packsSentences } from './styles.mjs'
  * line the formatter failed to shorten. Without that asymmetry the whole file would be a
  * ratchet anyone could release.
  *
- * One blind spot, left open on purpose: `toMatchFileSnapshot` writes a file that is missing
- * and passes, so a fixture added to `CORPUS` arrives with golden files nobody has read, and
- * one removed leaves orphans behind that no test will fail on. A test cannot close it —
- * vitest flushes the files after the run, so any check reading the directory fails on a
- * cold regeneration, which is worse than the clutter. **Reviewing the commit closes it**:
- * a golden file is new output and a diff is where new output gets read.
+ * **Assertion 3 is weaker on the packed runs than it looks**, and the asymmetry above
+ * should not be read as covering them evenly: under `semantic-breaks-only` the rule that
+ * judges where a break falls stands aside by design, and `SEMBR005` is excluded by its own
+ * tag, so six of the twenty-four runs are checked by `SEMBR001`, `002` and `004` alone.
+ * There, break placement is held by assertion 4 and by the bytes, and by nothing else.
+ *
+ * The blind spot `toMatchFileSnapshot` leaves has two halves and only one is unclosable. A
+ * *missing* golden is written and passes, and no test can see that: vitest flushes the
+ * files after the run, so a check expecting them all fails on a cold regeneration.
+ * Reviewing the commit closes that half — a golden file is new output, and a diff is where
+ * new output gets read. An *orphan* is closable, and is closed below.
  */
 
-/** The frozen corpus: fixtures, never a live file, for the reason `structure.md` states. */
-const CORPUS = ['corpus.md', 'corpus.fr.md', 'ddfc.fr.md', 'licence.md', 'structure.md', 'short.md']
+/**
+ * The frozen corpus: fixtures, never a live file, for the reason `structure.md` states.
+ *
+ * The four reference texts, plus two under `harness/` — **outside the glob the README
+ * documents**, which is `src/fixtures/*.md` and does not descend. `structure.md` is a copy
+ * of that README and `short.md` is prose invented for one geometric property; counted as
+ * evidence they would dilute the figure the README publishes, which is about prose that was
+ * found rather than written for the test.
+ */
+const CORPUS = [
+  'corpus.md',
+  'corpus.fr.md',
+  'ddfc.fr.md',
+  'licence.md',
+  'harness/short.md',
+  'harness/structure.md',
+]
 
 /**
- * The runs: both doctrines at the shipped ceiling, and one narrow run, where the boundary
- * hunt is under pressure — at 60 the column chooses far more often than at 100.
+ * The runs: both doctrines at the shipped ceiling and both at 60 columns, where the
+ * boundary hunt is under pressure — at 60 the column chooses far more often than at 100.
+ *
+ * The packed run at 60 is the one `short.md` was added for, and it was left out until a
+ * review asked why: over the four reference texts, packing at 60 changed nothing at all, so
+ * six identical goldens. With a fixture of short adjacent sentences it changes 45 lines to
+ * 41, and `wrap`'s bail-out under a narrow width — 98 columns under a width of 60, once —
+ * is a packed-at-60 phenomenon that nothing else here reaches.
  *
  * A run names its **doctrine** and `styles.mjs` maps it, so the harness takes the
  * permission the way the bin does. Derived rather than written out because `key` is
@@ -52,6 +78,7 @@ const RUNS = [
   { width: 100, style: STYLES.SENTENCE_PER_LINE },
   { width: 100, style: STYLES.SEMANTIC_BREAKS },
   { width: 60, style: STYLES.SENTENCE_PER_LINE },
+  { width: 60, style: STYLES.SEMANTIC_BREAKS },
 ].map((run) => ({
   ...run,
   key: `${run.width}-${run.style}`,
@@ -67,15 +94,22 @@ const RUNS = [
  * at its internal spaces — `ddfc.fr.md`'s subtitle and three of `structure.md`'s six; the
  * other **three** are a long `[text](url)`, an atom on purpose and not that work's business.
  *
- * Only the runs that leave one are listed. Fourteen of the eighteen are clean, and writing
- * their zeroes out buried the other four under the shape of a full grid.
+ * Only the runs that leave one are listed. Eighteen of the twenty-four are clean, and
+ * writing their zeroes out buried the other six under the shape of a full grid. Six runs
+ * for seven lines, because the same span overruns under every doctrine: packing cannot
+ * shorten a line, it only decides whether two sentences share one.
  */
 const RESIDUE: Record<string, number> = {
-  'ddfc.fr.md@100-one-sentence-per-line': 1,
-  'ddfc.fr.md@100-semantic-breaks-only': 1,
-  'ddfc.fr.md@60-one-sentence-per-line': 1,
-  'structure.md@60-one-sentence-per-line': 6,
+  'ddfc.fr.md.100-one-sentence-per-line': 1,
+  'ddfc.fr.md.100-semantic-breaks-only': 1,
+  'ddfc.fr.md.60-one-sentence-per-line': 1,
+  'ddfc.fr.md.60-semantic-breaks-only': 1,
+  'structure.md.60-one-sentence-per-line': 6,
+  'structure.md.60-semantic-breaks-only': 6,
 }
+
+/** A golden is named for its fixture alone, the corpus holding one directory of paths. */
+const golden = (name: string, key: string) => `${name.split('/').pop()}.${key}`
 
 describe('the golden corpus', () => {
   for (const name of CORPUS) {
@@ -84,14 +118,31 @@ describe('the golden corpus', () => {
         const original = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
         const { text, prose } = reflow(original, run)
 
-        await expect(text).toMatchFileSnapshot(`./fixtures/golden/${name}.${run.key}`)
+        await expect(text).toMatchFileSnapshot(`./fixtures/golden/${golden(name, run.key)}`)
 
         expect(render(text)).toBe(render(original))
 
         expect(await enforcing(text, run.style)).toHaveLength(0)
 
-        expect(overLong(text, prose, run.width)).toBe(RESIDUE[`${name}@${run.key}`] ?? 0)
+        expect(overLong(text, prose, run.width)).toBe(RESIDUE[golden(name, run.key)] ?? 0)
       })
     }
   }
+
+  /**
+   * **Every golden on disk belongs to a run that still exists.** Stated in that direction
+   * and not its converse, which is what makes it survive a cold regeneration: with the
+   * directory empty or half-written, "nothing here is unexpected" holds vacuously, and the
+   * assertion only bites once a fixture is renamed or a run retired and the stale output
+   * lingers — passing for ever, since no test names it any more.
+   */
+  it('keeps no golden file an orphan', async () => {
+    const { existsSync, readdirSync } = await import('node:fs')
+    const directory = new URL('./fixtures/golden', import.meta.url)
+    const expected = new Set(CORPUS.flatMap((n) => RUNS.map((run) => golden(n, run.key))))
+    // A directory that is not there yet holds no orphan either, and that is the state a
+    // cold regeneration passes through: the files are flushed after the run.
+    const found = existsSync(directory) ? readdirSync(directory) : []
+    expect(found.filter((file) => !expected.has(file))).toEqual([])
+  })
 })

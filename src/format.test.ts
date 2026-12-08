@@ -718,8 +718,9 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
    * placeholder so that no break strands a `*` delimiter. The placeholder holds no space,
    * so a line that is one emphasis span and its full stop is a single token, unbreakable
    * at any width. The subtitle is such a line, 108 columns: it overruns a ceiling of 100
-   * and fits one of 120. `overLong` in `cli.mjs` counts it, which is what its "lines this
-   * tool could not shorten" means.
+   * and fits one of 120. `overLong`, in `format.mjs` beside `reflow`, counts it — which is
+   * what its "lines this tool could not shorten" means, and what the golden harness asserts
+   * over the whole corpus.
    */
   it('cannot break a line that is one whole emphasis span', () => {
     const over = (width: number) =>
