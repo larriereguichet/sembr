@@ -1,0 +1,60 @@
+# Publishes to npm every package whose version is not on the registry yet.
+#
+# It runs on the GitHub mirror only: Codeberg, the canonical forge, has Actions turned off here.
+# A release is still a `chore(release): X.Y.Z` commit; once it reaches the mirror, this publishes it.
+#
+# Authentication is npm's trusted publishing (OIDC): there is no token, in the repository or in
+# GitHub's secrets. Each package names this repository and `publish.yml` on npmjs.com.
+#
+# Provenance is off, because npm requires `repository.url` to match the GitHub repository,
+# and every manifest here points to Codeberg on purpose.
+
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      NPM_CONFIG_PROVENANCE: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.11.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@11.21.3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm lint
+      # The order matters: both hosts depend on the core, so the core must be on the registry first.
+      # `pnpm pack` replaces `workspace:^` with a real range; `npm publish` of the tarball uses OIDC.
+      - name: Publish what the registry does not have
+        run: |
+          for dir in packages/sembr-core packages/sembr-comments packages/markdownlint-rule-sembr; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published"
+              continue
+            fi
+            tarball=$(cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP" | tail -n 1)
+            npm publish "$tarball" --access public
+          done
