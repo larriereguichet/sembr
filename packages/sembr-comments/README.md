@@ -40,22 +40,19 @@ Every one of those guards was checked by breaking it:
 disabling the prose refusal fails seven tests,
 disabling the fence tracking fails exactly one, dropping a single word from a run fails five.
 
-**Measured over this repository's own 17 source files**, at width 100,
-before and after applying it: mid-line sentence ends in comment prose go from **197 to 75**,
-and lines over 100 columns from **0 to 0** — this code was already inside the ceiling,
-so length is not what the tool is for here.
+**Measured one way on both sides, over all 31 source files**, at width 100,
+before and after applying it: mid-line sentence ends in comment prose go from **394 to 125**,
+and comment lines over 100 columns from **0 to 0**.
 
-An earlier note in this file said 111 to 15, which compared two different measurements:
-11 files found by a regex against 17 found by the parser.
-One method on both sides, or the figure flatters.
+Two earlier figures in this file were wrong and are worth the warning.
+111 → 15 compared 11 files found by a regex against 17 found by the parser.
+197 → 75 was honest arithmetic over a population the glob had silently halved:
+`packages/*/src/**/*.ts` matches only what sits in a subdirectory of `src/`.
+One method on both sides, and the same set of files, or the figure flatters.
 
-The residue of 75 is two things and the measure cannot separate them.
-`wrap` emits a sentence unbroken when every candidate break is one a rule would flag,
-which leaves a mid-line end by design;
-and the probe reads inside emphasis spans that the reflow had masked,
-so it counts ends the reflow never saw.
-That it cannot tell them apart is the argument for the reporter on the list below:
-a figure needs a mechanism, and a probe is not one.
+The residue of 125 is `wrap` emitting a sentence unbroken when every candidate break is one a rule
+would flag — legitimate output, and the reason the bin now prints `A → B over W` on every file.
+It is not a count of lines over the ceiling; that one is zero.
 
 ## Which linter can host it
 
