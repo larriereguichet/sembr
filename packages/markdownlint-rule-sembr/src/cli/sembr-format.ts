@@ -3,12 +3,12 @@
  * `sembr-format [options] file…` — reflow each file to semantic line breaks in place.
  *
  * A thin bin around `format`: read, reflow, and write only when the rendered
- * document is unchanged (SemBr rule 2). Kept separate from `format.ts` so that
+ * document is unchanged (SemBr rule 2). Kept separate from the reflow so that
  * module stays a pure, importable pair of functions with no argv or I/O.
  *
  * The ceiling is the one number a caller usually has: a column limit from a
  * `markdownlint` MD013 or a house style. It is the default width, because `wrap` hunts
- * backwards from the width — see `DEFAULTS` in `format.ts`, which has the arithmetic —
+ * backwards from the width — see `DEFAULTS` in the core's `geometry.ts`, which has the arithmetic —
  * and it is also the threshold the report counts against — see `overLong` for why that
  * count is close to MD013's and not the same. `config.ts` says why the number is read
  * rather than typed again.
@@ -16,11 +16,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Options } from '../format.ts';
-import { DEFAULTS, overLong, reflow, render } from '../format.ts';
+import type { Options } from '@larriereguichet/sembr-core/geometry';
+import { DEFAULTS } from '@larriereguichet/sembr-core/geometry';
+import { isStyle, packsSentences, STYLES } from '@larriereguichet/sembr-core/styles';
+import { render } from '../markdown/document.ts';
+import { overLong, reflow } from '../markdown/reflow.ts';
 import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts';
 import { columnOf, configuredGeometry } from '../markdownlint/config.ts';
-import { isStyle, packsSentences, STYLES } from '../prose/styles.ts';
 
 /**
  * What one directory settles for this run: what the engine is told, plus where the numbers

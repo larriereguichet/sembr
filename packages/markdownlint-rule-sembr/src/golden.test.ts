@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { packsSentences, STYLES } from '@larriereguichet/sembr-core/styles';
 import { describe, expect, it } from 'vitest';
 import { enforcing } from './fixtures/rules.ts';
-import { overLong, reflow, render } from './format.ts';
-import { packsSentences, STYLES } from './prose/styles.ts';
+import { render } from './markdown/document.ts';
+import { overLong, reflow } from './markdown/reflow.ts';
 
 /**
  * **The golden harness: the formatter's whole output, frozen.**

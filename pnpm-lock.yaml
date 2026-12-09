@@ -7,19 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      markdownlint-rule-helpers:
-        specifier: ^0.31.0
-        version: 0.31.0
-      micromark:
-        specifier: ^4.0.2
-        version: 4.0.2
-      micromark-extension-gfm:
-        specifier: ^3.0.0
-        version: 3.0.0
-      sentence-splitter:
-        specifier: ^5.0.1
-        version: 5.0.1
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.14
@@ -30,15 +17,57 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
-      markdownlint:
-        specifier: ^0.40.0
-        version: 0.40.0
       markdownlint-cli2:
         specifier: ^0.22.1
         version: 0.22.1
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@26.6.11)
+
+  packages/markdownlint-rule-sembr:
+    dependencies:
+      '@larriereguichet/sembr-core':
+        specifier: workspace:^
+        version: link:../sembr-core
+      markdownlint-rule-helpers:
+        specifier: ^0.31.0
+        version: 0.31.0
+      micromark:
+        specifier: ^4.0.2
+        version: 4.0.2
+      micromark-extension-gfm:
+        specifier: ^3.0.0
+        version: 3.0.0
+    devDependencies:
+      markdownlint:
+        specifier: ^0.40.0
+        version: 0.40.0
+      markdownlint-cli2:
+        specifier: ^0.22.1
+        version: 0.22.1
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@26.6.11)
+
+  packages/sembr-comments:
+    dependencies:
+      '@larriereguichet/sembr-core':
+        specifier: workspace:^
+        version: link:../sembr-core
+    devDependencies:
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@26.6.11)
+
+  packages/sembr-core:
+    dependencies:
+      sentence-splitter:
+        specifier: ^5.0.1
+        version: 5.0.1
+    devDependencies:
       vitest:
         specifier: ^2.1.9
         version: 2.1.9(@types/node@26.6.11)

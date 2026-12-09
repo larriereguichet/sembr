@@ -17,16 +17,9 @@
  */
 
 /**
- * `SEMBR002`'s names, in markdownlint's order. Here rather than in the rule, because
- * `config.ts` matches them to read whether a repository has turned the substitution off
- * and a regex copied there is what drifted when `SEMBR003` gained an alias.
- */
-export const SPACING_NAMES = ['SEMBR002', 'sembr-non-breaking-space'];
-
-/**
  * One space this typography forbids: where it is, what replaces it, and which mark asked.
  *
- * `index` reads all three — the offset becomes a `fixInfo`'s column, the character its
+ * A lint rule reads all three — the offset becomes a fix's column, the character its
  * `insertText`, the mark its message — and `format` reads the first two. Named so the
  * two consumers cannot come to disagree about the shape they read.
  */
@@ -55,7 +48,7 @@ const AFTER_OPENER = new RegExp(`${OPENER} `, 'g');
 /**
  * Every ordinary space in `text` that French typography forbids, left to right.
  *
- * `index` is the offset of the space itself, so a caller replacing one character at that
+ * The index is the offset of the space itself, so a caller replacing one character at that
  * offset — a `fixInfo`, a slice — gets the right result, and `mark` is the punctuation that
  * asked for it. Read on a masked line by both callers, so a colon inside a code span is
  * not typography.

@@ -6,10 +6,10 @@
     "@larriereguichet/biome-config/strict",
     "@larriereguichet/biome-config/domain"
   ],
-  "files": { "includes": ["src/**", "*.json", "*.jsonc"] },
+  "files": { "includes": ["packages/*/src/**", "*.json", "packages/*/*.json", "packages/*/*.jsonc"] },
   "overrides": [
     {
-      "includes": ["src/prose/**"],
+      "includes": ["packages/sembr-core/src/**", "packages/sembr-comments/src/**"],
       "linter": {
         "rules": {
           "correctness": { "noNodejsModules": "error" },
@@ -20,8 +20,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../markdown/**", "../markdownlint/**", "../cli/**"],
-                    "message": "prose is the core: the dialects and the hosts build on it, never the reverse."
+                    "group": ["../../**"],
+                    "message": "a package reaches its siblings by name or not at all: a relative path out of the package resolves on disk, needs no manifest entry, and makes the dependency graph a lie."
                   }
                 ]
               }
@@ -31,7 +31,10 @@
       }
     },
     {
-      "includes": ["src/index.ts", "src/markdownlint/rules.ts"],
+      "includes": [
+        "packages/markdownlint-rule-sembr/src/index.ts",
+        "packages/markdownlint-rule-sembr/src/markdownlint/rules.ts"
+      ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

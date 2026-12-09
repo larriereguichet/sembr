@@ -1,13 +1,14 @@
 {
-  // The package lints itself with the rules it ships. A rule its own
+  // The repository lints itself with the rules it publishes. A rule its own
   // documentation cannot satisfy is a rule to reconsider.
-  "customRules": ["./src/index.ts"],
+  "customRules": ["./packages/markdownlint-rule-sembr/src/index.ts"],
   "config": {
     "default": true,
     "MD013": { "line_length": 100, "code_blocks": false, "tables": false },
     "MD024": { "siblings_only": true },
-    // A measure, not a gate — see README, `SEMBR005`. `default: true` would make it one.
+    // A measure, not a gate — see the Markdown host's README, `SEMBR005`.
+    // `default: true` would make it one.
     "SEMBR005": false
   },
-  "ignores": ["node_modules", "src/fixtures"]
+  "ignores": ["**/node_modules", "packages/markdownlint-rule-sembr/src/fixtures"]
 }

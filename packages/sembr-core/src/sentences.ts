@@ -1,25 +1,24 @@
 /**
- * Sentence splitting and line markup, shared by the lint rule and the formatter.
+ * Where a sentence ends and where a clause turns — in prose, in no notation at all.
  *
- * They must agree to the character: the rule reads a single output line, the
- * formatter reads the whole joined block, and `sentence-splitter` is
- * context-sensitive — so any divergence in how they call it shows up as the
- * formatter emitting a line the rule then rejects. Sharing one splitter and one
- * markup grammar is what keeps them in lockstep.
+ * Every host that enforces semantic line breaks must agree to the character: a lint rule
+ * reads a single output line, a formatter reads the whole joined block, and
+ * `sentence-splitter` is context-sensitive — so any divergence in how they call it shows
+ * up as the formatter emitting a line the rule then rejects. Sharing one splitter is what
+ * keeps them in lockstep.
  *
  * The lockstep is on FORMATTER OUTPUT: the formatter never breaks a sentence
  * boundary that a joined line would re-split, so the rule accepts what it emits.
  * On hand-written input the rule is deliberately stricter — an emphasis span that
  * opens on one line and closes on another is unclosed on either line alone, so
  * this function cannot see it there and the rule still flags a mid-line end.
+ *
+ * **The notation's own grammar is not here**, and that is the seam: a blockquote marker,
+ * a hard break, an emphasis span are Markdown's, and they live in the host that speaks
+ * Markdown. What a `Dialect` answers is listed in `./geometry.ts`.
  */
-import { parse, postprocess, preprocess } from 'micromark';
 import { DefaultAbbrMarkerOptions, split as splitSentences } from 'sentence-splitter';
 
-/**
- * Blockquote markers and list bullets: markup, not the sentence. One definition
- * so the rule and the formatter carve markup from prose the same way.
- */
 /**
  * **A half-open offset pair, and the only shape the geometry and the rules share.**
  *
@@ -38,11 +37,9 @@ export type Sentence = { type: 'Sentence'; raw: string; range: Span };
 
 /**
  * A sentence boundary that falls mid-line, with the whitespace that follows it — which
- * `SEMBR003` turns into a break and `ruleFlags` only counts.
+ * a host's rule turns into a break and the engine's own `wouldResplit` only counts.
  */
 export type MidLineEnd = { end: number; gap: string };
-
-export const LEADING_MARKUP = /^(\s*(?:>\s*)*)((?:[-*+]|\d+[.)])\s+)?/;
 
 /**
  * Punctuation that closes a clause and so must never open a line: SEMBR001
@@ -64,30 +61,6 @@ export const ORPHAN_PUNCTUATION = ':;!?»,)';
  * possible to be a property later.
  */
 export const BOUNDARY = /[.!?;:,—»)\]]["»)\]]?\*{0,2}$/;
-
-/**
- * A hard line break: two or more trailing spaces, or a trailing `\`.
- *
- * **It is the author's break, and both tools owe it the same answer.** The formatter keeps
- * it — a flow segment ends there — and `SEMBR005` must not read the line as one the column
- * broke, or it reports a tell no reflow can ever clear, since the reflow is what preserves
- * it. Shared rather than copied for exactly that reason.
- */
-export const HARD_BREAK = / {2,}$|\\$/;
-
-/**
- * A rule parameter that is an added-to list of strings, or `undefined` if it is not one.
- *
- * **Every element, not just the array.** A non-string element is not inert: `[42]` throws
- * `a.toLowerCase is not a function` inside `sentence-splitter`, and in
- * `DEFAULT_FUNCTION_WORDS`'s `Set` it throws on the same call — an uncaught exception in
- * the middle of a lint rather than a reported error.
- *
- * The one home for the check, which `SEMBR003`'s `abbreviations`, `SEMBR005`'s
- * `function_words` and `config.ts`'s `abbreviationsOf` all read a list through.
- */
-export const stringList = (value: unknown): string[] | undefined =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined;
 
 /**
  * Extra abbreviations, added on top of `sentence-splitter`'s built-in English
@@ -244,32 +217,6 @@ function endsWithAbbreviation(text: string, abbreviations: readonly string[]): b
 }
 
 /**
- * The `[start, end)` offsets of every emphasis and strong span in `text`, read
- * from micromark's own event stream — the parser the lint rule already binds to.
- * A real parse, not a delimiter count: `5 * 3` carries no span, `*Attention*`
- * one, and `config_prod` is a word, not an underscore emphasis.
- */
-export function emphasisSpans(text: string): Span[] {
-  // A leading run of 4+ spaces reads as an indented code block and would hide the
-  // emphasis; a wrapped list continuation arrives indented, so parse from the
-  // first non-space and shift the offsets back onto the original text.
-  const indent = text.length - text.trimStart().length;
-  const written = parse()
-    .document()
-    .write(preprocess()(text.slice(indent), undefined, true));
-  const events = postprocess(written);
-  const spans: Span[] = [];
-  for (const [kind, token] of events) {
-    if (kind === 'enter' && (token.type === 'emphasis' || token.type === 'strong')) {
-      spans.push([token.start.offset + indent, token.end.offset + indent]);
-    }
-  }
-  // Outermost only: an emphasis nested in a strong is carried inside its atom.
-  const encloses = (o: Span, s: number, e: number) => o[0] <= s && o[1] >= e && (o[0] < s || o[1] > e);
-  return spans.filter((span) => !spans.some((other) => encloses(other, span[0], span[1])));
-}
-
-/**
  * A fragment that opens on punctuation SEMBR001 would call orphaned — a closer
  * `) ] »` or a clitic `: ; , ! ?` — belongs to the previous sentence: the mark sat
  * inside the parenthetical/quotation or after it (`« … ».`, `« … » !`, `(…) ;`).
@@ -283,17 +230,23 @@ const CLOSER = new RegExp(`^([${ORPHAN_PUNCTUATION}\\]](?:\\s*[${ORPHAN_PUNCTUAT
  * The sentences of `text`, with three seams stitched so a line the formatter
  * emits is a line the rule accepts:
  *   - a split after a known abbreviation (`extra` adds to {@link DEFAULT_ABBREVIATIONS});
- *   - a split that falls inside an emphasis or strong span;
+ *   - a split that falls inside one of `unbreakable`;
  *   - a closer or clitic (`) ] » : ; , ! ?`) pulled back onto the sentence before it;
  *   - a standalone punctuation node folded onto the sentence before it.
  *
  * Each node keeps `sentence-splitter`'s shape — `type`, `raw`, and a `range`
  * addressing `text` — so a merged sentence reads exactly as an original.
+ *
+ * **`unbreakable` is the notation's, so the notation passes it.** These are the spans a
+ * sentence boundary may not fall inside — an emphasis or strong span in Markdown, where a
+ * split would leave a delimiter unclosed on either line. This function read them itself
+ * once, by parsing the text as Markdown, which is the one thing the core must not know
+ * how to do. Required and not defaulted, for the reason `extra` is: a silent `[]` is a
+ * host forgetting to answer, and what it buys is a break the rule then reports.
  */
-export function sentencesOf(text: string, extra: readonly string[]): Sentence[] {
+export function sentencesOf(text: string, extra: readonly string[], unbreakable: readonly Span[]): Sentence[] {
   const known = [...DEFAULT_ABBREVIATIONS, ...extra];
-  const spans = emphasisSpans(text);
-  const straddles = (end: number, start: number) => spans.some(([s, e]) => s < start && e > end);
+  const straddles = (end: number, start: number) => unbreakable.some(([s, e]) => s < start && e > end);
   const push = (start: number, end: number) =>
     merged.push({ type: 'Sentence', raw: text.slice(start, end), range: [start, end] });
   const extend = (previous: Sentence, end: number) => {
@@ -342,9 +295,9 @@ export function sentencesOf(text: string, extra: readonly string[]): Sentence[] 
  * rewritten differently from what the rule reports. Omitted, the spread throws. Pass `[]`
  * where nothing is configured.
  */
-export function midLineEnds(masked: string, extra: readonly string[]): MidLineEnd[] {
+export function midLineEnds(masked: string, extra: readonly string[], unbreakable: readonly Span[]): MidLineEnd[] {
   const ends: MidLineEnd[] = [];
-  const sentences = sentencesOf(masked, extra);
+  const sentences = sentencesOf(masked, extra, unbreakable);
   for (const sentence of sentences.slice(0, -1)) {
     const end = sentence.range[1];
     const gap = /^\s+/.exec(masked.slice(end))?.[0] ?? '';

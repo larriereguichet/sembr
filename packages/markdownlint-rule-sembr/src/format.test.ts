@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { DEFAULTS } from '@larriereguichet/sembr-core/geometry';
 import { describe, expect, it } from 'vitest';
 import { check, enforcing, fix, tally } from './fixtures/rules.ts';
-import { DEFAULTS, format, render } from './format.ts';
+import { render } from './markdown/document.ts';
+import { format } from './markdown/reflow.ts';
 
 /** The package default, and the ceiling a 120-column repository sets. */
 const CEILINGS = [100, 120];

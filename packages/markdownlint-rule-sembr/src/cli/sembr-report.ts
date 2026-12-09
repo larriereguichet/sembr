@@ -11,7 +11,7 @@
  * rejects on the first unreadable path, so nothing is printed for the readable ones;
  * a shell glob that matched a directory takes the whole run with it.
  *
- * A thin bin around `report`, the way `cli.ts` is one around `format`.
+ * A thin bin around `report`, the way `sembr-format` is one around `format`.
  */
 const USAGE = 'sembr-report file… — how many times each rule would fire, per file';
 

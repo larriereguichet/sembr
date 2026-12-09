@@ -1,0 +1,44 @@
+{
+  "name": "@larriereguichet/sembr-core",
+  "version": "0.1.0",
+  "description": "semantic line breaks, as geometry: where a line may break, in no particular notation",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./geometry": "./src/geometry.ts",
+    "./sentences": "./src/sentences.ts",
+    "./spacing": "./src/spacing.ts",
+    "./styles": "./src/styles.ts"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "sembr",
+    "semantic-line-breaks",
+    "line-breaks",
+    "prose"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "homepage": "https://codeberg.org/lutangar/markdownlint-rule-sembr",
+  "bugs": "https://codeberg.org/lutangar/markdownlint-rule-sembr/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://codeberg.org/lutangar/markdownlint-rule-sembr.git",
+    "directory": "packages/sembr-core"
+  },
+  "dependencies": {
+    "sentence-splitter": "^5.0.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
+  }
+}

@@ -12,20 +12,20 @@
  * Plain `.mjs`: markdownlint loads the module directly, so a rule that needed a
  * build step would make linting depend on compiling.
  */
-import type { MicromarkToken, Rule, RuleOnError, RuleParams } from 'markdownlint';
-// @ts-expect-error — `markdownlint-rule-helpers` ships no declarations.
-import { filterByTypes } from 'markdownlint-rule-helpers/micromark';
+
 import {
   BOUNDARY,
   DEFAULT_FUNCTION_WORDS,
-  HARD_BREAK,
-  LEADING_MARKUP,
   midLineEnds,
   ORPHAN_PUNCTUATION,
-  stringList,
-} from '../prose/sentences.ts';
-import { OPENER, SPACING_NAMES, spacingEdits } from '../prose/spacing.ts';
-import { BREAK_STYLE_NAMES, isStyle, STYLES } from '../prose/styles.ts';
+} from '@larriereguichet/sembr-core/sentences';
+import { OPENER, spacingEdits } from '@larriereguichet/sembr-core/spacing';
+import { isStyle, STYLES } from '@larriereguichet/sembr-core/styles';
+import type { MicromarkToken, Rule, RuleOnError, RuleParams } from 'markdownlint';
+// @ts-expect-error — `markdownlint-rule-helpers` ships no declarations.
+import { filterByTypes } from 'markdownlint-rule-helpers/micromark';
+import { emphasisSpans, HARD_BREAK, LEADING_MARKUP } from '../markdown/dialect.ts';
+import { BREAK_STYLE_NAMES, SPACING_NAMES, stringList } from './parameters.ts';
 
 /**
  * Blocks whose lines are not prose at all. Their content is skipped whole,
@@ -249,7 +249,7 @@ const breakStyle: Rule = {
       // Only a paragraph: a heading is one unit and cannot be split, whatever
       // punctuation it holds, and the formatter leaves everything else alone too.
       if (!paragraphs.has(lineNumber)) return;
-      for (const { end, gap } of midLineEnds(masked, extra)) {
+      for (const { end, gap } of midLineEnds(masked, extra, emphasisSpans(masked))) {
         onError({
           lineNumber,
           detail: 'The sentence ends here — the next one starts a new line',
@@ -296,7 +296,7 @@ const splitInlineSpan: Rule = {
  * `sembr-report` exists to count every rule the package has, including the ones a
  * configuration disables, and this is the number that repository had no way to see.
  *
- * It cannot be a gate, and the reason is in `format.ts`: `wrap`'s last resort emits a
+ * It cannot be a gate, and the reason is in the core's `geometry.ts`: `wrap`'s last resort emits a
  * column-chosen break on purpose, when a sentence holds no internal punctuation and the
  * ceiling is in the way — which item 6 of the spec permits. So a conforming formatter
  * produces a few of these, and a repository that turned this on as an error would be

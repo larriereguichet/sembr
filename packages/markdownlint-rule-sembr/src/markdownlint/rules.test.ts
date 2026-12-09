@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { applyFixes } from 'markdownlint';
 import { describe, expect, it } from 'vitest';
 import { check, enforcing, fix } from '../fixtures/rules.ts';
-import { render } from '../format.ts';
+import { render } from '../markdown/document.ts';
 
 const NBSP = ' ';
 const THIN_NBSP = ' ';
