@@ -20,6 +20,9 @@ import { spaced } from './spacing.ts';
  * - `packSentences` lets consecutive sentences share a line while they fit.
  *   The engine takes this boolean and not the doctrine's name.
  *   `packsSentences` in `./styles.ts` translates one into the other.
+ * - `shortSentence` is the longest sentence, in columns, that may share a line.
+ *   Unset, any sentence that fits on one line may.
+ *   It bounds the sentence and not the line: short sentences still pack up to the width.
  * - `minLine` is the shortest line a break the column chose may leave, at either end.
  *   It never bounds a break the meaning chose:
  *   a clause that ends after six columns keeps its own line.
@@ -49,6 +52,7 @@ export const DEFAULTS: Settings = {
   width: 100,
   minLine: 30,
   packSentences: false,
+  shortSentence: undefined,
   abbreviations: [],
   spacing: true,
 };
@@ -58,6 +62,7 @@ export type Settings = {
   width: number;
   minLine: number;
   packSentences: boolean;
+  shortSentence: number | undefined;
   abbreviations: readonly string[];
   spacing: boolean;
 };
@@ -220,17 +225,12 @@ export function engine(dialect: Dialect, settings: Settings) {
    * A wrapped line that starts just after it opens on a capital and reads as a fresh sentence.
    * The unbroken sentence keeps the context, so `wrap` falls back to it.
    *
-   * When sentences are packed, the second property is not checked.
-   * Every packed line holds a mid-line sentence end,
-   * so checking it would make `wrap` emit every group unbroken.
-   * The host's rule stands aside in that case too:
-   * `markdownlint-rule-sembr` turns `SEMBR003` off under `semantic-breaks-only`.
+   * Packing joins sentences after `wrap`, never inside it, so this check holds under both doctrines.
    */
   const wouldResplit = (line: string): boolean => {
     const masked = dialect.hideVerbatim(line);
     // The orphan check reads the first character of the prose, past the dialect's markers.
     if (ORPHAN_PUNCTUATION.includes(masked[dialect.contentStart(masked)])) return true;
-    if (settings.packSentences) return false;
     return midLineEnds(masked, settings.abbreviations, dialect.unbreakable(masked)).length > 0;
   };
 
@@ -312,62 +312,43 @@ export function engine(dialect: Dialect, settings: Settings) {
   };
 
   /**
-   * Tells whether `raw` fits on the last line `open` will be wrapped onto.
+   * Wraps each sentence on its own, and joins one onto the line before when packing allows it.
    *
-   * It measures the restored text, not the masked one.
-   * `mask` puts a code span or an emphasis run behind a short placeholder,
-   * so `**Google**` measures as three columns rather than ten.
-   * `wrap` restores before measuring too.
-   * The two must agree, or the packing overruns the width.
+   * A line holds several sentences only if each is whole and short enough, and the line fits.
+   * So every break inside a sentence is the one `one-sentence-per-line` would make,
+   * and a sentence never starts on a line it cannot finish.
+   * Joining sentences inside one wrap instead lets the line fill to the width
+   * and cuts the next sentence at the column.
+   *
+   * `body` is what a joined sentence adds: its tokens, restored, with no prefix and no escape.
+   * It never opens a line, so `escapeLead` has nothing to do.
    */
-  const fitsAfter = (open: string, raw: string, prefix: string, contPrefix: string, view: Masked): boolean => {
-    if (view.restore(`${prefix}${open} ${raw}`).length <= width) return true;
-    const lines = wrap(open, prefix, contPrefix, view);
-    // A single line means the group did not fit at all, so there is no tail to fill.
-    if (lines.length === 1) return false;
-    return view.restore(`${lines.at(-1)} ${raw}`).length <= width;
-  };
-
-  /**
-   * Packs the sentences of one run into the units `wrap` will see.
-   *
-   * Consecutive sentences share a unit while they fit the width,
-   * so a break falls between two sentences only when one is needed.
-   *
-   * Greedy packing needs no ranking of boundaries.
-   * A group either fits and is emitted whole, or holds a single sentence that overruns,
-   * which `wrap` breaks at a clause.
-   * So every break between groups falls at a sentence end,
-   * and every break inside a group falls where `wrap` already prefers.
-   *
-   * A candidate is measured against the line the group will end on, not against the whole group.
-   * Measured against the whole,
-   * a group that has overrun once could never take another sentence,
-   * however much room its last line has.
-   * No rule reports that needless break, because `SEMBR003` stands aside under this doctrine.
-   * `fitsAfter` asks `wrap` for that last line, and only when the group no longer fits one line.
-   */
-  const packSentences = (nodes: Sentence[], firstPrefix: string, contPrefix: string, view: Masked): string[] => {
-    const raws = nodes.map((node) => node.raw.trim()).filter((raw) => raw !== '');
-    const groups: string[] = [];
-    for (const raw of raws) {
-      const prefix = groups.length > 1 ? contPrefix : firstPrefix;
-      const open: string | undefined = groups.at(-1);
-      if (open !== undefined && fitsAfter(open, raw, prefix, contPrefix, view)) {
-        groups[groups.length - 1] = `${open} ${raw}`;
-      } else {
-        groups.push(raw);
+  const packed = (nodes: Sentence[], firstPrefix: string, contPrefix: string, view: Masked): string[] => {
+    const limit = settings.shortSentence ?? Number.POSITIVE_INFINITY;
+    const out: string[] = [];
+    // Whether the last line holds only whole sentences short enough to share it.
+    let open = false;
+    for (const raw of nodes.map((node) => node.raw.trim()).filter((r) => r !== '')) {
+      const lines = wrap(raw, out.length === 0 ? firstPrefix : contPrefix, contPrefix, view);
+      const body = tokenize(raw, view, () => false).join(' ');
+      const short = lines.length === 1 && body.length <= limit;
+      const last = out.at(-1);
+      if (short && open && last !== undefined && `${last} ${body}`.length <= width) {
+        out[out.length - 1] = `${last} ${body}`;
+        continue;
       }
+      out.push(...lines);
+      open = short;
     }
-    return groups;
+    return out;
   };
 
   /**
    * Reflows one run of prose into its finished lines.
    *
-   * It takes five steps: apply the typography the dialect says is readable,
+   * It takes four steps: apply the typography the dialect says is readable,
    * mask what must not be split, split into sentences,
-   * pack them if the settings say so, and wrap each unit.
+   * and wrap each one, packing short ones if the settings say so.
    *
    * `firstPrefix` is rendered before the run's first line, `contPrefix` before every later one.
    *
@@ -383,13 +364,11 @@ export function engine(dialect: Dialect, settings: Settings) {
     const typeset = settings.spacing ? spaced(text, dialect.hideTypography(text)) : text;
     const { masked, view } = dialect.mask(typeset);
     const nodes = sentencesOf(masked, settings.abbreviations, []);
-    const units = settings.packSentences
-      ? packSentences(nodes, firstPrefix, contPrefix, view)
-      : nodes.map((node) => node.raw);
+    if (settings.packSentences) return packed(nodes, firstPrefix, contPrefix, view);
     const out: string[] = [];
     let prefix = firstPrefix;
-    for (const unit of units) {
-      out.push(...wrap(unit, prefix, contPrefix, view));
+    for (const node of nodes) {
+      out.push(...wrap(node.raw, prefix, contPrefix, view));
       prefix = contPrefix;
     }
     return out;
@@ -408,6 +387,7 @@ export const settle = (options: Options = {}): Settings => ({
   width: options.width ?? DEFAULTS.width,
   minLine: options.minLine ?? DEFAULTS.minLine,
   packSentences: options.packSentences ?? DEFAULTS.packSentences,
+  shortSentence: options.shortSentence ?? DEFAULTS.shortSentence,
   abbreviations: options.abbreviations ?? DEFAULTS.abbreviations,
   spacing: options.spacing ?? DEFAULTS.spacing,
 });

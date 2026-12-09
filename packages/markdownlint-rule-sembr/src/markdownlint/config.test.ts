@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { cleanupSandboxes, GIT, sandbox } from '../fixtures/sandbox.ts';
-import { abbreviationsOf, ceilingOf, configuredGeometry, spacingOf, styleOf } from './config.ts';
+import { abbreviationsOf, ceilingOf, configuredGeometry, shortSentenceOf, spacingOf, styleOf } from './config.ts';
 
 const CLI2 = (ceiling: number) => `export default { config: { MD013: { line_length: ${ceiling} } } }\n`;
 const PLAIN = (ceiling: number) => `{ "MD013": { "line_length": ${ceiling} } }\n`;
@@ -274,6 +274,17 @@ describe('configuredGeometry — what the repository states', () => {
    */
   it.each([['fig.'], [3], [['fig.', 3]], [[null]], [{}]])('states no abbreviations for %p', (value) => {
     expect(abbreviationsOf({ SEMBR003: { abbreviations: value } })).toBeUndefined();
+  });
+
+  it('reads the short sentence limit stated under SEMBR003, and only a column', async () => {
+    const dir = sandbox({
+      ...GIT,
+      '.markdownlint.json': '{ "SEMBR003": { "style": "semantic-breaks-only", "short_sentence": 80 } }\n',
+    });
+    expect((await configuredGeometry(dir))?.shortSentence).toBe(80);
+    expect(shortSentenceOf({ 'sembr-break-style': { short_sentence: 70 } })).toBe(70);
+    expect(shortSentenceOf({ SEMBR003: { short_sentence: '80' } })).toBeUndefined();
+    expect(shortSentenceOf({ SEMBR003: { style: 'semantic-breaks-only' } })).toBeUndefined();
   });
 
   it('reads an empty list as a stated empty list, which is what it is', () => {

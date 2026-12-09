@@ -2,7 +2,7 @@
  * Reads the repository's markdownlint configuration for `sembr-format`.
  *
  * `configuredRules` finds the file markdownlint would use and returns its rule configuration.
- * `ceilingOf`, `styleOf`, `abbreviationsOf` and `spacingOf` each read one fact from it,
+ * `ceilingOf`, `styleOf`, `shortSentenceOf`, `abbreviationsOf` and `spacingOf` each read one fact from it,
  * and `configuredGeometry` returns them together.
  *
  * The formatter wraps to a column and MD013 fails on one.
@@ -18,7 +18,7 @@
 import fs, { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BREAK_STYLE_NAMES, SPACING_NAMES, stringList } from './parameters.ts';
+import { BREAK_STYLE_NAMES, columnOf, SPACING_NAMES, stringList } from './parameters.ts';
 
 /**
  * A markdownlint rule configuration as read from disk.
@@ -41,6 +41,7 @@ type Settled = { config: RuleConfig; from: string } | { unreadable: string };
 export type Geometry = {
   ceiling?: number | undefined;
   style?: string | false | undefined;
+  shortSentence?: number | undefined;
   abbreviations?: string[] | undefined;
   spacing?: false | undefined;
   from?: string | undefined;
@@ -80,10 +81,6 @@ const CONFIGS = [
   ],
   ['.markdownlint-cli2.jsonc', '.markdownlint-cli2.yaml', '.markdownlint-cli2.cjs', '.markdownlint-cli2.mjs'],
 ];
-
-/** Reads a column: a positive whole number of characters. Anything else states none. */
-export const columnOf = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 
 /**
  * Matches the keys that name the line-length rule.
@@ -149,6 +146,13 @@ export const styleOf = (config: RuleConfig | undefined): string | false | undefi
     const style = (entry as { style?: unknown } | null)?.style;
     return typeof style === 'string' ? style : undefined;
   });
+
+/**
+ * Returns the longest sentence that may share a line, as `SEMBR003`'s `short_sentence` states it.
+ * A value that is not a column states nothing here, and the rule reports it.
+ */
+export const shortSentenceOf = (config: RuleConfig | undefined): number | undefined =>
+  lastStated(config, SEMBR003, (entry) => columnOf((entry as { short_sentence?: unknown } | null)?.short_sentence));
 
 /**
  * Returns the abbreviations a rule configuration states under `SEMBR003`.
@@ -339,6 +343,7 @@ export async function configuredGeometry(startDir: string): Promise<Geometry | u
   return {
     ceiling: ceilingOf(settled.config),
     style: styleOf(settled.config),
+    shortSentence: shortSentenceOf(settled.config),
     abbreviations: abbreviationsOf(settled.config),
     spacing: spacingOf(settled.config),
     from: settled.from,

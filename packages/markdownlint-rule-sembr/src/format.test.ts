@@ -691,6 +691,13 @@ describe('format — the abbreviations a configuration states', () => {
     expect(format(SOURCE, DECLARED)).toBe(SOURCE);
     expect(await check('SEMBR003', SOURCE, { abbreviations: ['fig.'] })).toHaveLength(0);
   });
+
+  /** `e.g.` and `i.e.` never end a sentence, so the shipped list holds them. `etc.` can, so it does not. */
+  it.each([['e.g.'], ['i.e.']])('knows %s without a declaration', async (abbreviation) => {
+    const source = `Use one tool, ${abbreviation} Vale for prose, and keep the rest of the sentence on its line.`;
+    expect(format(source, { width: 200 })).toBe(source);
+    expect(await check('SEMBR003', `# T\n\n${source}\n`)).toHaveLength(0);
+  });
 });
 
 /**
@@ -858,36 +865,66 @@ describe('format — packing sentences', () => {
   });
 
   /**
-   * A group is measured against the line it will end on, not against the whole of itself.
-   * Measured whole, a group that had wrapped could never take another sentence,
-   * however much room its last line had.
-   * A break would then fall between two sentences where none is needed,
-   * which this doctrine excludes.
-   * `SEMBR003` stands aside under this doctrine, so the formatter is the only enforcement.
+   * A line holds several sentences only if each is whole and fits on it.
+   * The tail of a sentence that wrapped is not a sentence, so it takes none behind it.
    *
-   * At 60 columns the second line spans 42 and the two short sentences 15, so they fit behind it.
+   * At 60 columns the first sentence wraps, and the two short ones share the next line.
    */
-  it('joins a sentence onto the last line of a group that already wrapped', () => {
+  it('starts a fresh line after a sentence that wrapped', () => {
     const text =
       'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda, mu nu xi omicron pi rho sigma tau. Short one. Two.';
-    const lines = format(text, { ...STYLE, width: 60 }).split('\n');
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toBe('lambda, mu nu xi omicron pi rho sigma tau. Short one. Two.');
+    expect(
+      format(text, { ...STYLE, width: 60 })
+        .split('\n')
+        .slice(1),
+    ).toEqual(['lambda, mu nu xi omicron pi rho sigma tau.', 'Short one. Two.']);
   });
 
-  /**
-   * The width still holds over a packed group that has to wrap.
-   * `wrap`'s bail-out emits a sentence unbroken when the rule would flag any wrapped line,
-   * and under this doctrine every packed line holds a mid-line sentence end.
-   * So the bail-out does not read `SEMBR003` here,
-   * or a group of two sentences would come out as one long line.
-   */
-  it('keeps the width over a packed group that has to wrap', () => {
+  it('keeps the width over sentences that have to wrap', () => {
     const text =
       'Premiere phrase assez longue pour depasser la largeur toute seule, avec une virgule. Deuxieme phrase, elle aussi un peu longue, pour voir.';
     const lines = format(text, { ...STYLE, width: 50 }).split('\n');
     expect(lines.every((line: string) => line.length <= 50)).toBe(true);
     expect(lines.length).toBeGreaterThan(2);
+  });
+
+  /**
+   * Packing joins whole sentences and nothing else.
+   * Each sentence is broken as `one-sentence-per-line` breaks it.
+   * A sentence never starts on a line it cannot finish,
+   * so a line never fills to the width and cuts the next sentence at the column.
+   */
+  it('breaks each sentence as the conformant doctrine does, then joins whole ones', () => {
+    const text =
+      'The earlier draft needed a third state there: a deadline sitting legitimately months past its date would have made the published alert rule cry through the whole wait. That whole problem is gone. One alarm, one meaning.';
+    expect(format(text, STYLE)).toBe(
+      [
+        'The earlier draft needed a third state there:',
+        'a deadline sitting legitimately months past its date would have made the published alert',
+        'rule cry through the whole wait.',
+        'That whole problem is gone. One alarm, one meaning.',
+      ].join('\n'),
+    );
+  });
+
+  /**
+   * `shortSentence` is the longest sentence that may share a line.
+   * Short ones pack up to the width, and a longer one keeps a line of its own.
+   */
+  describe('the short sentence limit', () => {
+    const THREE = 'This is the core of the guide. Each mark answers one question. If none applies, use plain text.';
+
+    it('packs short sentences up to the width', () => {
+      expect(format(THREE, { ...STYLE, shortSentence: 40 })).toBe(THREE);
+      expect(format(THREE, { ...STYLE, shortSentence: 40, width: 70 }).split('\n')).toHaveLength(2);
+    });
+
+    it('gives a longer sentence a line of its own', () => {
+      expect(format(TWO, { ...STYLE, shortSentence: 40 })).toBe(TWO.replace('repo. ', 'repo.\n'));
+      expect(format(THREE, { ...STYLE, shortSentence: 30 })).toBe(
+        'This is the core of the guide.\nEach mark answers one question.\nIf none applies, use plain text.',
+      );
+    });
   });
 
   it('never changes the rendered document', () => {

@@ -22,7 +22,8 @@ import { isStyle, packsSentences, STYLES } from '@larriereguichet/sembr-core/sty
 import { render } from '../markdown/document.ts';
 import { overLong, reflow } from '../markdown/reflow.ts';
 import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts';
-import { columnOf, configuredGeometry } from '../markdownlint/config.ts';
+import { configuredGeometry } from '../markdownlint/config.ts';
+import { columnOf } from '../markdownlint/parameters.ts';
 
 /**
  * What one directory settles for a run: the options the engine receives,
@@ -53,6 +54,9 @@ Reflow Markdown files to semantic line breaks, in place.
                   repair will accept (default ${DEFAULTS.minLine})
   --style <name>  break doctrine, also read from SEMBR003's own style setting:
                   one-sentence-per-line (default) or semantic-breaks-only
+  --short-sentence <n>
+                  under semantic-breaks-only, the longest sentence that may
+                  share a line (default: SEMBR003's short_sentence, else any)
   --help          this text
 
 A file is left untouched when the reflow would change the rendered document
@@ -94,6 +98,7 @@ function parse() {
         width: { type: 'string' },
         'min-line': { type: 'string' },
         style: { type: 'string' },
+        'short-sentence': { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
       allowPositionals: true,
@@ -123,6 +128,7 @@ const asked = {
   width: count('width', values.width, undefined),
   minLine: count('min-line', values['min-line'], DEFAULTS.minLine),
   style: values.style,
+  shortSentence: count('short-sentence', values['short-sentence'], undefined),
 };
 
 // The doctrine decides what the output looks like, and a misspelt one has no safe fallback.
@@ -196,6 +202,7 @@ function geometryIn(settled: ConfiguredGeometry | undefined): Geometry {
     minLine: asked.minLine,
     // The engine takes the geometric permission, not the doctrine's name.
     packSentences: packsSentences(style),
+    shortSentence: asked.shortSentence ?? settled?.shortSentence,
     // Read from the configuration, never from a flag.
     // A flag would let one run disagree with `SEMBR003` about where a sentence ends.
     // An abbreviation belongs to the document's language, not to one run.

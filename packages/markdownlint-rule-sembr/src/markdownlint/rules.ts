@@ -30,7 +30,7 @@ import type { MicromarkToken, Rule, RuleOnError, RuleParams } from 'markdownlint
 // @ts-expect-error — `markdownlint-rule-helpers` ships no declarations.
 import { filterByTypes } from 'markdownlint-rule-helpers/micromark';
 import { emphasisSpans, HARD_BREAK, LEADING_MARKUP } from '../markdown/dialect.ts';
-import { BREAK_STYLE_NAMES, SPACING_NAMES, stringList } from './parameters.ts';
+import { BREAK_STYLE_NAMES, columnOf, SPACING_NAMES, stringList } from './parameters.ts';
 
 /**
  * Block types whose lines are not prose.
@@ -200,6 +200,14 @@ const breakStyle: Rule = {
         detail: `Unknown style "${style}": expected ${Object.values(STYLES).join(' or ')}`,
       });
       return;
+    }
+    // `sembr-format` reads this value and ignores one that is not a column, so the rule says so.
+    const short = params.config.short_sentence;
+    if (short !== undefined && columnOf(short) === undefined) {
+      onError({
+        lineNumber: 1,
+        detail: `short_sentence wants a positive whole number of columns, not ${JSON.stringify(short)}`,
+      });
     }
     if (style === STYLES.SEMANTIC_BREAKS) {
       // This rule cannot judge `semantic-breaks-only`, so it accepts every line.

@@ -300,6 +300,21 @@ describe('SEMBR003 — the break style', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].errorDetail).toContain('does not gate yet');
   });
+
+  /** `sembr-format` reads `short_sentence` here, and ignores a value that is not a column. */
+  it.each([['80'], [0], [-1], [80.5]])('reports a short_sentence of %p, which is not a column', async (value) => {
+    const errors = await check('SEMBR003', '# T\n\nUne phrase. Une autre.\n', {
+      style: 'semantic-breaks-only',
+      short_sentence: value,
+    });
+    expect(errors).toHaveLength(1);
+    expect(errors[0].errorDetail).toContain('short_sentence');
+  });
+
+  it('accepts a short_sentence that is a column', async () => {
+    const doc = '# T\n\nUne phrase. Une autre.\n';
+    expect(await check('SEMBR003', doc, { style: 'semantic-breaks-only', short_sentence: 80 })).toHaveLength(0);
+  });
 });
 
 /**

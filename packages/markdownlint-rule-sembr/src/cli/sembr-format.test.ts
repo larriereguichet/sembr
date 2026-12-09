@@ -147,6 +147,19 @@ describe('sembr-format — the command', () => {
       expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(JOINED);
     });
 
+    /** The second sentence spans 65 columns, so a short sentence limit of 40 keeps the two apart. */
+    it('reads the short sentence limit from SEMBR003, and lets the flag override it', () => {
+      const config = (shortSentence: string) =>
+        `{ "config": { "MD013": { "line_length": 120 }, "SEMBR003": { "style": "semantic-breaks-only"${shortSentence} } } }\n`;
+      const configured = tree({ 'a.md': SPLIT, '.markdownlint-cli2.jsonc': config(', "short_sentence": 40') });
+      expect(run(['a.md'], configured).status).toBe(0);
+      expect(readFileSync(join(configured, 'a.md'), 'utf8')).toBe(SPLIT);
+
+      const flagged = tree({ 'a.md': SPLIT, '.markdownlint-cli2.jsonc': config('') });
+      expect(run(['--short-sentence', '40', 'a.md'], flagged).status).toBe(0);
+      expect(readFileSync(join(flagged, 'a.md'), 'utf8')).toBe(SPLIT);
+    });
+
     it('leaves them split under the conformant doctrine', () => {
       const dir = withStyle('one-sentence-per-line');
       run(['a.md'], dir);

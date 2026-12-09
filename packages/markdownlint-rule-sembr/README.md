@@ -102,6 +102,8 @@ Parameters:
 
 - `style`: the break style to enforce (`string`, default `one-sentence-per-line`)
 - `abbreviations`: full stops that do not end a sentence (`string[]`, default `[]`)
+- `short_sentence`: under `semantic-breaks-only`, the longest sentence that may share a line,
+  in columns (`number`, default: any that fits)
 
 Fixable: violations can be fixed by tooling
 
@@ -121,7 +123,8 @@ Headings are not checked.
 Sentence ends come from [sentence-splitter](https://github.com/textlint-rule/sentence-splitter),
 which knows abbreviations, decimals and quotation marks.
 Its abbreviation list is English.
-This package adds a French one: `p.`, `ex.`, `cf.`, `réf.`, `env.`, `M.`, `Mme`, `éd.`.
+This package adds `e.g.` and `i.e.`, which it lacks, and a French one: `p.`, `ex.`, `cf.`,
+`réf.`, `env.`, `M.`, `Mme`, `éd.`.
 `abbreviations` adds to both lists.
 `sembr-format` reads the same key.
 
@@ -282,6 +285,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 | `--width` | the ceiling | the column a line aims at, for a document that wants shorter lines |
 | `--min-line` | 30 | the shortest line a column-chosen break may leave, before or after it |
 | `--style` | the `style` of `SEMBR003` | `one-sentence-per-line` or `semantic-breaks-only` |
+| `--short-sentence` | the `short_sentence` of `SEMBR003` | the longest sentence that may share a line |
 
 `--min-line` does not apply to a break at a boundary of meaning.
 A clause that ends after six columns keeps its own line.
@@ -306,19 +310,22 @@ State it there once.
 
 ### Where the style comes from
 
-`sembr-format` reads the `style` and the `abbreviations` of `SEMBR003` from the same configuration.
+`sembr-format` reads the `style`,
+the `short_sentence` and the `abbreviations` of `SEMBR003` from the same configuration.
 The formatter and the rule then always agree.
-`--style` overrides the style for one run.
+`--style` and `--short-sentence` override them for one run.
 No flag overrides the abbreviations.
 
 ```jsonc
 "MD013": { "line_length": 120 },
-"SEMBR003": { "style": "semantic-breaks-only", "abbreviations": ["fig.", "tab."] }
+"SEMBR003": { "style": "semantic-breaks-only", "short_sentence": 40, "abbreviations": ["fig.", "tab."] }
 ```
 
 With the default style, the formatter breaks after every sentence.
-With `semantic-breaks-only`, it keeps consecutive sentences on one line while they fit the width.
-A sentence too long for the line is broken at a clause.
+With `semantic-breaks-only`, it breaks each sentence as the default style would,
+then puts consecutive sentences on one line while each is whole, short and the line fits.
+A sentence longer than `short_sentence` keeps a line of its own,
+and a sentence never starts on a line it cannot finish.
 
 ### No stranded tails
 

@@ -57,15 +57,16 @@ export const BOUNDARY = /[.!?;:,—»)\]]["»)\]]?\*{0,2}$/;
 
 /**
  * Abbreviations added to `sentence-splitter`'s built-in English list:
- * the stops French writes mid-sentence.
+ * the stops French writes mid-sentence, and `e.g.` and `i.e.`, which that list lacks.
  * The rest of the tool is language-agnostic.
+ * `etc.` stays out, because it can end a sentence.
  *
  * The rule and the formatter both start from this list,
  * and `SEMBR003`'s `abbreviations` adds to it on both sides.
  * An abbreviation every corpus needs belongs here.
  * One a single repository needs belongs in its configuration.
  */
-export const DEFAULT_ABBREVIATIONS = ['p.', 'ex.', 'cf.', 'réf.', 'env.', 'M.', 'Mme', 'éd.'];
+export const DEFAULT_ABBREVIATIONS = ['e.g.', 'i.e.', 'p.', 'ex.', 'cf.', 'réf.', 'env.', 'M.', 'Mme', 'éd.'];
 
 /**
  * The closed classes a clause never ends on: articles, prepositions,

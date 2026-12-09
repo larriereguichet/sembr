@@ -40,3 +40,7 @@ export const BREAK_STYLE_NAMES = ['SEMBR003', 'sembr-break-style', 'sembr-one-se
  */
 export const stringList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined;
+
+/** Reads a column: a positive whole number of characters. Anything else states none. */
+export const columnOf = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
