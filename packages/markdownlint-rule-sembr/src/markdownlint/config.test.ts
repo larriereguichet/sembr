@@ -1,7 +1,16 @@
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { cleanupSandboxes, GIT, sandbox } from '../fixtures/sandbox.ts';
-import { abbreviationsOf, ceilingOf, configuredGeometry, shortSentenceOf, spacingOf, styleOf } from './config.ts';
+import {
+  abbreviationsOf,
+  ceilingOf,
+  configuredGeometry,
+  ignoredBy,
+  shortSentenceOf,
+  spacingOf,
+  styleOf,
+} from './config.ts';
 
 const CLI2 = (ceiling: number) => `export default { config: { MD013: { line_length: ${ceiling} } } }\n`;
 const PLAIN = (ceiling: number) => `{ "MD013": { "line_length": ${ceiling} } }\n`;
@@ -347,6 +356,69 @@ describe('configuredGeometry — what the repository states', () => {
 
   it('answers nothing when no configuration states a column', async () => {
     expect((await configuredGeometry(sandbox(GIT)))?.ceiling).toBeUndefined();
+  });
+});
+
+/**
+ * The files markdownlint-cli2 does not lint, which the formatter and the report must not touch.
+ * The patterns are tubes-fleet's, matched as cli2 matches them: micromatch, dotfiles included,
+ * relative to the directory of the `.markdownlint-cli2.*` file.
+ */
+describe('ignoredBy — what the markdownlint-cli2 configuration leaves out', () => {
+  const IGNORES = [
+    '**/node_modules',
+    '**/CHANGELOG.md',
+    '.changeset/*.md',
+    '**/src/fixtures/**',
+    '.trail/**',
+    'AGENTS.md',
+  ];
+  const FILES = [
+    'CHANGELOG.md',
+    'apps/a/CHANGELOG.md',
+    '.changeset/brave-fox.md',
+    'apps/a/src/fixtures/x.md',
+    '.trail/notes.md',
+    'AGENTS.md',
+    'node_modules/pkg/README.md',
+    'docs/guide.md',
+    'apps/a/AGENTS.md',
+  ];
+
+  it('reads the ignores of the cli2 file, relative to its directory', async () => {
+    const dir = sandbox({
+      ...GIT,
+      '.markdownlint-cli2.jsonc': JSON.stringify({ ignores: IGNORES }),
+      ...Object.fromEntries(FILES.map((file) => [file, '# T\n'])),
+    });
+    const ignored = await ignoredBy(FILES.map((file) => join(dir, file)));
+    const names = [...ignored.keys()].map((file) => file.slice(dir.length + 1)).sort();
+    expect(names).toEqual(FILES.slice(0, 7).sort());
+    expect(ignored.get(join(dir, 'AGENTS.md'))).toContain('.markdownlint-cli2.jsonc');
+  });
+
+  it('ignores nothing without a cli2 file', async () => {
+    const dir = sandbox({ ...GIT, '.markdownlint.json': '{}', 'CHANGELOG.md': '# T\n' });
+    expect((await ignoredBy([join(dir, 'CHANGELOG.md')])).size).toBe(0);
+  });
+
+  /** `gitignore`, `true` or a file name, defers to git, which knows every `.gitignore` of the tree. */
+  it.each([[true], ['.gitignore']])('asks git when gitignore is %p', async (gitignore) => {
+    const dir = sandbox({
+      '.gitignore': 'gen/\n',
+      '.markdownlint-cli2.jsonc': JSON.stringify({ gitignore }),
+      'gen/a.md': '# T\n',
+      'docs/b.md': '# T\n',
+    });
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    const ignored = await ignoredBy([join(dir, 'gen/a.md'), join(dir, 'docs/b.md')]);
+    expect([...ignored.keys()]).toEqual([join(dir, 'gen/a.md')]);
+  });
+
+  it('does not ask git when gitignore is unset', async () => {
+    const dir = sandbox({ '.gitignore': 'gen/\n', '.markdownlint-cli2.jsonc': '{}', 'gen/a.md': '# T\n' });
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    expect((await ignoredBy([join(dir, 'gen/a.md')])).size).toBe(0);
   });
 });
 

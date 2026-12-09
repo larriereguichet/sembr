@@ -224,6 +224,10 @@ npx sembr-format doc/*.md
 | 1 | at least one file was skipped: unreadable, under a refused configuration, or its render would change |
 | 2 | a bad option, or no file given; nothing was read |
 
+A file your `.markdownlint-cli2.*` configuration leaves out is not touched, even when you pass it.
+That covers its `ignores`, and the files git ignores when it sets `gitignore`.
+The file is named on stderr and fails nothing, so a hook can pass every staged file.
+
 For each block of prose, it splits the text into sentences and wraps each one.
 A line breaks at the strongest boundary of meaning that fits:
 a sentence end, then a colon, a semicolon or a dash, then a comma.
@@ -354,6 +358,7 @@ npx sembr-report doc/*.md
 ```
 
 It needs `markdownlint`, which is an optional peer dependency of this package.
+Like `sembr-format`, it leaves out what your `.markdownlint-cli2.*` configuration ignores.
 
 From a checkout of this package, `npx sembr-report src/fixtures/*.md` prints:
 

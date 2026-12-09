@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { lint } from 'markdownlint/promise';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -129,6 +130,29 @@ describe('report, as a stable document', () => {
 
     expect(found.checked).toBe(1);
     expect(found.files).toEqual([]);
+  });
+});
+
+/** The bin leaves out what the markdownlint-cli2 configuration ignores, and says so. */
+describe('sembr-report — the files markdownlint ignores', () => {
+  const BIN = new URL('../cli/sembr-report.ts', import.meta.url).pathname;
+
+  it('does not count them, and names them on stderr', () => {
+    const dir = sandbox(
+      {
+        'a.md': MID_LINE,
+        'CHANGELOG.md': MID_LINE,
+        '.markdownlint-cli2.jsonc': '{ "ignores": ["**/CHANGELOG.md"] }\n',
+      },
+      'sembr-report-',
+    );
+    const { status, stdout, stderr } = spawnSync(process.execPath, [BIN, 'a.md', 'CHANGELOG.md'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    expect(status).toBe(0);
+    expect(stderr).toContain('CHANGELOG.md: ignored by');
+    expect(stdout).toContain('in 1 of 1 file(s)');
   });
 });
 

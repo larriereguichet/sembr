@@ -4,6 +4,7 @@
  * `configuredRules` finds the file markdownlint would use and returns its rule configuration.
  * `ceilingOf`, `styleOf`, `shortSentenceOf`, `abbreviationsOf` and `spacingOf` each read one fact from it,
  * and `configuredGeometry` returns them together.
+ * `ignoredBy` reads the other half of a cli2 file: which files markdownlint does not lint.
  *
  * The formatter wraps to a column and MD013 fails on one.
  * The formatter packs sentences or not, and `SEMBR003` names which.
@@ -15,9 +16,11 @@
  * Reading markdownlint's built-in 80 from that silence would reflow a whole tree to 80 columns.
  */
 
+import { spawnSync } from 'node:child_process';
 import fs, { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import micromatch from 'micromatch';
 import { BREAK_STYLE_NAMES, columnOf, SPACING_NAMES, stringList } from './parameters.ts';
 
 /**
@@ -255,11 +258,12 @@ function searchRoot(startDir: string): string {
  *
  * An absent candidate is skipped.
  * A candidate that is present and fails to load ends the scan, and is returned with its `error`.
+ * `options` is the file as loaded: for a cli2 file, the options around `config`, `ignores` among them.
  */
 async function loadFamily(
   dir: string,
   names: readonly string[],
-): Promise<{ config: RuleConfig; path: string; error?: Error } | undefined> {
+): Promise<{ config: RuleConfig; path: string; options?: unknown; error?: Error } | undefined> {
   for (const name of names) {
     const path = join(dir, name);
     // Absence is asked with `existsSync`, never inferred from an error.
@@ -284,7 +288,7 @@ async function loadFamily(
       // It also resolves an `extends` naming an installed package,
       // such as `@company/markdownlint-config`.
       // A cyclic chain hangs, as markdownlint itself does on one (measured).
-      return { path, config: (await read.extend(config, path)) as RuleConfig };
+      return { path, config: (await read.extend(config, path)) as RuleConfig, options: loaded };
     } catch (error) {
       // Present and unusable: the family is settled, with an error.
       return { path, config: {}, error: error as Error };
@@ -348,4 +352,89 @@ export async function configuredGeometry(startDir: string): Promise<Geometry | u
     spacing: spacingOf(settled.config),
     from: settled.from,
   };
+}
+
+/**
+ * Which files a markdownlint-cli2 file leaves out: its `ignores`, and whether it defers to git.
+ * `from` is the file, and its directory is the base the patterns are relative to.
+ */
+type Scope = { from: string; ignores: string[]; gitignore: boolean };
+
+/** The scopes already settled, by directory. */
+const scopes = new Map<string, Scope | undefined>();
+
+/**
+ * Returns the scope of the nearest `.markdownlint-cli2.*` file, from `dir` up to the repository root.
+ *
+ * Only a cli2 file carries `ignores` and `gitignore`.
+ * A plain `.markdownlint.*` file is a rule configuration and has neither,
+ * so it does not stop the search, as it does for the rules in `configuredRules`.
+ * A cli2 file that cannot be loaded leaves nothing out: `configuredRules` reports it.
+ */
+async function scopeOf(dir: string): Promise<Scope | undefined> {
+  if (scopes.has(dir)) return scopes.get(dir);
+  let scope: Scope | undefined;
+  const stop = searchRoot(dir);
+  for (let at = dir; ; at = dirname(at)) {
+    const found = await loadFamily(at, CONFIGS[1]);
+    if (found) {
+      const { ignores, gitignore } = (found.options ?? {}) as { ignores?: unknown; gitignore?: unknown };
+      scope = {
+        from: found.path,
+        ignores: stringList(ignores) ?? [],
+        gitignore: gitignore === true || typeof gitignore === 'string',
+      };
+      break;
+    }
+    if (at === stop || dirname(at) === at) break;
+  }
+  scopes.set(dir, scope);
+  return scope;
+}
+
+/** Returns a relative path and each of its parent directories: `a`, `a/b`, `a/b/c.md`. */
+const withParents = (path: string) => path.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+
+/**
+ * Returns, for each of `files` that markdownlint-cli2 would not lint, what leaves it out.
+ *
+ * `ignores` is matched as cli2 matches it: micromatch, dotfiles included,
+ * relative to the directory of the cli2 file.
+ * A pattern naming a directory leaves out everything under it,
+ * so each parent of the path is matched too.
+ *
+ * `gitignore`, `true` or the name of the ignore files, is answered by `git check-ignore`,
+ * once per cli2 file. git knows every `.gitignore` of the tree, which a second matcher would not.
+ * When git cannot answer, the files are kept and the reason is printed once.
+ */
+export async function ignoredBy(files: readonly string[]): Promise<Map<string, string>> {
+  const ignored = new Map<string, string>();
+  const forGit = new Map<string, string[]>();
+  for (const file of files) {
+    const path = resolve(file);
+    const scope = await scopeOf(dirname(path));
+    if (!scope) continue;
+    const local = relative(dirname(scope.from), path).split(sep).join('/');
+    if (local.startsWith('..')) continue;
+    if (withParents(local).some((part) => micromatch.isMatch(part, scope.ignores, { dot: true }))) {
+      ignored.set(file, scope.from);
+      continue;
+    }
+    if (scope.gitignore) forGit.set(scope.from, [...(forGit.get(scope.from) ?? []), file]);
+  }
+  for (const [from, asked] of forGit) {
+    const git = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
+      cwd: dirname(from),
+      input: asked.map((file) => resolve(file)).join('\0'),
+      encoding: 'utf8',
+    });
+    // `check-ignore` exits 1 when nothing is ignored, and 128 when it cannot answer.
+    if (git.error || (git.status !== 0 && git.status !== 1)) {
+      console.error(`cannot ask git what ${from} leaves out: ${git.error?.message ?? git.stderr.trim()}`);
+      continue;
+    }
+    const hits = new Set(git.stdout.split('\0'));
+    for (const file of asked) if (hits.has(resolve(file))) ignored.set(file, `${from} (gitignore)`);
+  }
+  return ignored;
 }

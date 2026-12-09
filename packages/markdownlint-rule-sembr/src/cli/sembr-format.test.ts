@@ -360,4 +360,23 @@ describe('sembr-format — the command', () => {
   });
 });
 
+/**
+ * A file the markdownlint-cli2 configuration ignores is not markdownlint's, so it is not rewritten.
+ * Passed explicitly, as a hook passes staged files, it is skipped with a note and fails nothing.
+ */
+describe('sembr-format — the files markdownlint ignores', () => {
+  it('skips them with a note, and exits 0', () => {
+    const dir = tree({
+      'a.md': DOC,
+      'CHANGELOG.md': DOC,
+      '.markdownlint-cli2.jsonc': '{ "ignores": ["**/CHANGELOG.md"] }\n',
+    });
+    const { status, stderr } = run(['a.md', 'CHANGELOG.md'], dir);
+    expect(status).toBe(0);
+    expect(stderr).toContain('CHANGELOG.md: ignored by');
+    expect(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8')).toBe(DOC);
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).not.toBe(DOC);
+  });
+});
+
 afterAll(cleanupSandboxes);

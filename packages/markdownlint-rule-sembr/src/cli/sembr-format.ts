@@ -22,7 +22,7 @@ import { isStyle, packsSentences, STYLES } from '@larriereguichet/sembr-core/sty
 import { render } from '../markdown/document.ts';
 import { overLong, reflow } from '../markdown/reflow.ts';
 import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts';
-import { configuredGeometry } from '../markdownlint/config.ts';
+import { configuredGeometry, ignoredBy } from '../markdownlint/config.ts';
 import { columnOf } from '../markdownlint/parameters.ts';
 
 /**
@@ -286,7 +286,16 @@ function warnIfNarrow({
 }
 
 let skipped = 0;
+// A file markdownlint does not lint is not this tool's either.
+// It is skipped with a note and fails nothing, so a hook may pass every staged file.
+const ignored = await ignoredBy(files);
+
 for (const file of files) {
+  const by = ignored.get(file);
+  if (by !== undefined) {
+    console.error(`${file}: ignored by ${by}`);
+    continue;
+  }
   // A failure on one file is counted and skipped, never fatal,
   // so a batch such as a pre-commit hook always processes every file.
   // The `try` covers the read, the reflow, the render and the write.
