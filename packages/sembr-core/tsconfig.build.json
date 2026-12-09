@@ -1,0 +1,19 @@
+{
+  // What `pnpm publish` ships, and the only place this repository compiles anything.
+  // The sources stay the entry points inside the workspace — `pnpm test` and `pnpm lint`
+  // read them, so what is tested is what is written — and `publishConfig` swaps the
+  // manifest's entry points onto this output at publish time.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    // The sources import `./x.ts` by extension, which is what the workspace resolves.
+    // This rewrites each one to `./x.js` in the output, so the emitted JavaScript names
+    // files that exist beside it.
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/fixtures"]
+}

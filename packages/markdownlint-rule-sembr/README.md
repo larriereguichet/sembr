@@ -21,9 +21,12 @@ These check what a machine can decide around the break.
 npm install --save-dev markdownlint-rule-sembr
 ```
 
-Node 22.18 or later, which is the floor `engines` states:
-`markdownlint-rule-helpers` needs only Node 22,
-but this package's own sources are TypeScript and Node strips types without a flag from 22.18.
+Node 22 or later, which is what `markdownlint-rule-helpers` requires.
+The package ships compiled JavaScript with its types beside it —
+`prepack` runs `tsc` over the TypeScript sources —
+so a consumer needs no newer Node than that, and no build of its own.
+`engines` states 22.18 because working *on* this repository runs those sources directly,
+and that is the version from which Node strips types with no flag.
 
 In `.markdownlint-cli2.jsonc`:
 

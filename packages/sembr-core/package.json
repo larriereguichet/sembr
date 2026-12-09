@@ -11,6 +11,7 @@
     "./styles": "./src/styles.ts"
   },
   "files": [
+    "dist",
     "src",
     "!src/**/*.test.ts",
     "README.md",
@@ -23,7 +24,7 @@
     "prose"
   ],
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22"
   },
   "homepage": "https://codeberg.org/lutangar/markdownlint-rule-sembr",
   "bugs": "https://codeberg.org/lutangar/markdownlint-rule-sembr/issues",
@@ -36,9 +37,30 @@
     "sentence-splitter": "^5.0.1"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      "./geometry": {
+        "types": "./dist/geometry.d.ts",
+        "default": "./dist/geometry.js"
+      },
+      "./sentences": {
+        "types": "./dist/sentences.d.ts",
+        "default": "./dist/sentences.js"
+      },
+      "./spacing": {
+        "types": "./dist/spacing.d.ts",
+        "default": "./dist/spacing.js"
+      },
+      "./styles": {
+        "types": "./dist/styles.d.ts",
+        "default": "./dist/styles.js"
+      }
+    }
   },
   "devDependencies": {
     "vitest": "^2.1.9"
+  },
+  "scripts": {
+    "prepack": "tsc -p tsconfig.build.json"
   }
 }

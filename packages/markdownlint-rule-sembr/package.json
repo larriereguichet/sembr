@@ -11,6 +11,7 @@
     "sembr-report": "src/cli/sembr-report.ts"
   },
   "files": [
+    "dist",
     "src",
     "!src/**/*.test.ts",
     "!src/fixtures",
@@ -26,7 +27,7 @@
     "lint"
   ],
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22"
   },
   "homepage": "https://codeberg.org/lutangar/markdownlint-rule-sembr",
   "bugs": "https://codeberg.org/lutangar/markdownlint-rule-sembr/issues",
@@ -47,7 +48,17 @@
     "vitest": "^2.1.9"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "bin": {
+      "sembr-format": "dist/cli/sembr-format.js",
+      "sembr-report": "dist/cli/sembr-report.js"
+    }
   },
   "peerDependencies": {
     "markdownlint": ">=0.40.0",
@@ -60,5 +71,8 @@
     "markdownlint-cli2": {
       "optional": true
     }
+  },
+  "scripts": {
+    "prepack": "tsc -p tsconfig.build.json"
   }
 }

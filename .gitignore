@@ -6,3 +6,4 @@ coverage/
 # local context and session files, as in the sibling repositories
 *.local.md
 .claude/
+dist/

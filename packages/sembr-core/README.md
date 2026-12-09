@@ -40,7 +40,12 @@ whose dialect is about ninety lines and whose tests run this package's engine ov
 ## Status
 
 `0.1.0`, extracted from `markdownlint-rule-sembr@0.4.0`, where it had been the `prose/` layer.
-Published because there is no build step here:
-what a consumer resolves is the TypeScript that was written,
-so a shared core has to be a package rather than something inlined.
-Node 22.18 or newer strips the types with no flag.
+It is a package rather than something inlined because nothing here bundles:
+the host resolves it by name at run time, so it has to exist on the registry.
+
+**What is published is JavaScript.**
+Node refuses to strip types for any file under `node_modules` — by policy, not by version —
+so `prepack` compiles `src/` to `dist/` with `tsc`,
+and the published entry points name that output, types beside it.
+Inside the workspace the entry points are the TypeScript itself,
+so the tests and the lint read the sources rather than a build.
