@@ -75,11 +75,16 @@ since neither will host a rule for this.
 A bin is also what `lint:fix` already expects, the Markdown side being one.
 
 **A formatter that owns the file and a pass that rewrites comments must not disagree.**
-Biome and Prettier both preserve comment text rather than reflowing prose inside it,
-so a pass that only moves line breaks inside a comment should be stable under either.
-That is the reason to believe it works and not a measurement:
-it is the first thing the ESLint adapter's test suite owes,
-over a file both formatters have already touched.
+**Measured for Biome**, 2026-12-09:
+this repository's own 17 source files were reflowed by the bin,
+and `biome format` then left every one of them byte-identical —
+so the two can run in either order, and `biome check` accepts the result as already formatted.
+Biome 2.5.14 with `@larriereguichet/biome-config`,
+which is the configuration the repositories that would use this share.
+
+Prettier is still only an expectation:
+it preserves comment text rather than reflowing prose inside it,
+so the same should hold, and nobody has run the pair.
 
 ## Running it
 
