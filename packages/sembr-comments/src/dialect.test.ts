@@ -22,7 +22,7 @@ import { comments } from './dialect.ts';
  */
 const wrapped = (text: string, width: number, options: Options = {}) => {
   const { lines } = engine(comments, settle({ width, minLine: 10, spacing: false, ...options }));
-  return lines(text, ' * ', ' * ');
+  return lines([text], ' * ', ' * ');
 };
 
 describe('the core geometry, over a dialect that is not Markdown', () => {

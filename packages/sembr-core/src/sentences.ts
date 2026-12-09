@@ -45,6 +45,9 @@ export type MidLineEnd = { end: number; gap: string };
  */
 export const ORPHAN_PUNCTUATION = ':;!?»,)';
 
+/** What may trail a boundary mark: a closing quote or bracket, then an emphasis delimiter. */
+const CLOSING = `["»)\\]]?\\*{0,2}$`;
+
 /**
  * Matches a token that ends on a boundary of meaning:
  * a sentence-final mark or a clause mark of the spec's item 5 (`,` `;` `:` `—`),
@@ -53,7 +56,15 @@ export const ORPHAN_PUNCTUATION = ':;!?»,)';
  * The engine picks its breaks with it, and `SEMBR005` exempts a line that ends on one.
  * One copy keeps the formatter and the rule reading a boundary the same way.
  */
-export const BOUNDARY = /[.!?;:,—»)\]]["»)\]]?\*{0,2}$/;
+export const BOUNDARY = new RegExp(`[.!?;:,—»)\\]]${CLOSING}`);
+
+/**
+ * Matches a boundary that closes more than a comma: a sentence end, `;`, `:` or a dash.
+ * The engine prefers one to a later comma, so a list opened by a colon is not cut after its first item.
+ * The ranking is this package's: item 5 of the spec lists the four clause marks as equals.
+ * It shares `BOUNDARY`'s tail, so the two read a closing quote or bracket the same way.
+ */
+export const STRONG = new RegExp(`[.!?;:—]${CLOSING}`);
 
 /**
  * Abbreviations added to `sentence-splitter`'s built-in English list:
@@ -245,8 +256,7 @@ const CLOSER = new RegExp(`^([${ORPHAN_PUNCTUATION}\\]](?:\\s*[${ORPHAN_PUNCTUAT
 export function sentencesOf(text: string, extra: readonly string[], unbreakable: readonly Span[]): Sentence[] {
   const known = [...DEFAULT_ABBREVIATIONS, ...extra];
   const straddles = (end: number, start: number) => unbreakable.some(([s, e]) => s < start && e > end);
-  const push = (start: number, end: number) =>
-    merged.push({ type: 'Sentence', raw: text.slice(start, end), range: [start, end] });
+  const push = (start: number, end: number) => merged.push(sentenceAt(text, start, end));
   const extend = (previous: Sentence, end: number) => {
     previous.range = [previous.range[0], end];
     previous.raw = text.slice(previous.range[0], end);
@@ -287,6 +297,13 @@ export function sentencesOf(text: string, extra: readonly string[], unbreakable:
  */
 const NUMBER_END = /(?<=\s\d(?:[\d.,\u202f]*\d)?\.)\s+(?=\p{Lu})/gu;
 
+/** Builds the sentence that spans `[start, end)` of `text`. */
+const sentenceAt = (text: string, start: number, end: number): Sentence => ({
+  type: 'Sentence',
+  raw: text.slice(start, end),
+  range: [start, end],
+});
+
 /** Splits a sentence at each `NUMBER_END` that falls outside an unbreakable span. */
 function afterNumbers(
   text: string,
@@ -299,11 +316,11 @@ function afterNumbers(
     const end = sentence.range[0] + match.index;
     const next = end + match[0].length;
     if (straddles(end, next)) continue;
-    out.push({ type: 'Sentence', raw: text.slice(start, end), range: [start, end] });
+    out.push(sentenceAt(text, start, end));
     start = next;
   }
   if (out.length === 0) return [sentence];
-  out.push({ type: 'Sentence', raw: text.slice(start, sentence.range[1]), range: [start, sentence.range[1]] });
+  out.push(sentenceAt(text, start, sentence.range[1]));
   return out;
 }
 
