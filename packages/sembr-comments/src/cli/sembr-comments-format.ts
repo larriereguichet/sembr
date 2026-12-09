@@ -2,21 +2,23 @@
 /**
  * Reflow the prose of every block comment in the files given, and write them back.
  *
- * The shape is `sembr-format`'s on purpose — a list of paths, a `--width`, one line of
- * report per file, and a refusal rather than a bad write — because a repository that has
- * one of these already has the habit: `tubes-fleet`'s `format:sembr` is a bin over a file
- * list, and this drops beside it.
+ * The shape is `sembr-format`'s on purpose — a list of paths, a `--width`,
+ * one line of report per file, and a refusal rather than a bad write —
+ * because a repository that has one of these already has the habit:
+ * `tubes-fleet`'s `format:sembr` is a bin over a file list, and this drops beside it.
  *
- * **A refusal is the point.** `sembr-format` compares two renders and declines to write
- * when they differ; a comment has no render, so the check here is that the words are the
- * same before and after. If they are not, the file is left exactly as it was and the run
- * fails. Nothing in this package is worth a corrupted source file.
+ * **A refusal is the point.**
+ * `sembr-format` compares two renders and declines to write when they differ;
+ * a comment has no render, so the check here is that the words are the same before and after.
+ * If they are not, the file is left exactly as it was and the run fails.
+ * Nothing in this package is worth a corrupted source file.
  *
- * **The width is a flag and not yet read from anywhere.** The coherent source for a
- * repository formatted by Biome is its `formatter.lineWidth`, which means walking
- * `biome.json`/`biome.jsonc` and its `extends` the way the Markdown side walks
- * markdownlint's own files — a second config reader, and the Markdown one took two review
- * rounds to get right. Until then, state the width.
+ * **The width is a flag and not yet read from anywhere.**
+ * The coherent source for a repository formatted by Biome is its `formatter.lineWidth`,
+ * which means walking `biome.json`/`biome.jsonc` and its `extends` the way the Markdown side walks
+ * markdownlint's own files — a second config reader,
+ * and the Markdown one took two review rounds to get right.
+ * Until then, state the width.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';

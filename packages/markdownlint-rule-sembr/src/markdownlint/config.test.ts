@@ -13,8 +13,9 @@ describe('ceilingOf — the column a rule configuration states', () => {
 
   /**
    * Silence is not a statement, and this is the whole safety of reading a config:
-   * markdownlint's own MD013 default is 80, so inferring it from a file that never
-   * mentions the rule would reflow a tree to 80 columns nobody asked for.
+   * markdownlint's own MD013 default is 80,
+   * so inferring it from a file that never mentions the rule would reflow a tree to 80
+   * columns nobody asked for.
    */
   it.each([
     ['says nothing about MD013', {}],
@@ -27,12 +28,12 @@ describe('ceilingOf — the column a rule configuration states', () => {
   });
 
   /**
-   * The last spelling wins **even when it states nothing**, which is the half that was
-   * missing: a later key took the place of an earlier one only while it carried a length
-   * of its own, so `{ MD013: { line_length: 90 }, md013: true }` read 90 where markdownlint
-   * enforces its built-in 80, and `{ 'line-length': { line_length: 90 }, MD013: false }`
-   * read 90 where markdownlint has the rule off. Both are the two failures this module
-   * exists to prevent, arrived at from the other side.
+   * The last spelling wins **even when it states nothing**, which is the half that was missing:
+   * a later key took the place of an earlier one only while it carried a length of its own,
+   * so `{ MD013: { line_length: 90 }, md013: true }` read 90 where markdownlint enforces its
+   * built-in 80, and `{ 'line-length': { line_length: 90 }, MD013: false }` read 90 where
+   * markdownlint has the rule off.
+   * Both are the two failures this module exists to prevent, arrived at from the other side.
    */
   it.each([
     ['replaces a length with a bare true', { MD013: { line_length: 90 }, md013: true }],
@@ -45,11 +46,12 @@ describe('ceilingOf — the column a rule configuration states', () => {
 
 describe('configuredGeometry — what the repository states', () => {
   /**
-   * The form this package's own repository uses, and the one the first version of this
-   * reader could not read — so `sembr-format` run here silently fell back to its default
-   * instead of the 100 the repository states. The mechanism not working in the one
-   * repository that ships it is why the reading is delegated to markdownlint's own
-   * `readConfig` and markdownlint-cli2's parsers rather than hand-rolled.
+   * The form this package's own repository uses,
+   * and the one the first version of this reader could not read —
+   * so `sembr-format` run here silently fell back to its default instead of the
+   * 100 the repository states.
+   * The mechanism not working in the one repository that ships it is why the reading is delegated
+   * to markdownlint's own `readConfig` and markdownlint-cli2's parsers rather than hand-rolled.
    */
   it('reads the JSONC form, comments and all', async () => {
     const dir = sandbox({
@@ -98,8 +100,8 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * The precedence that matters, and it is the counter-intuitive one: cli2 *finds*
-   * `.markdownlint-cli2.*` first but settles the rules with
+   * The precedence that matters, and it is the counter-intuitive one:
+   * cli2 *finds* `.markdownlint-cli2.*` first but settles the rules with
    * `markdownlintConfig || markdownlintOptions?.config`, so the plain file's rules win.
    * Reading the other one here would have the formatter write lines MD013 then rejects —
    * and this test asserted exactly that, until `markdownlint-cli2` was asked.
@@ -137,11 +139,12 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * **`||` is not a merge, so a family that loads settles its directory.** With a plain
-   * file saying nothing about MD013 beside a cli2 file stating 200, markdownlint-cli2
-   * applies its own built-in 80 — it does not fall back to the cli2 file's `config`.
-   * Reading 200 there had the formatter write lines MD013 then rejects, which is the very
-   * failure the precedence fix was for.
+   * **`||` is not a merge, so a family that loads settles its directory.**
+   * With a plain file saying nothing about MD013 beside a cli2 file stating 200,
+   * markdownlint-cli2 applies its own built-in 80 —
+   * it does not fall back to the cli2 file's `config`.
+   * Reading 200 there had the formatter write lines MD013 then rejects,
+   * which is the very failure the precedence fix was for.
    */
   it('stops at a plain file that states no column, rather than reading the cli2 one', async () => {
     const dir = sandbox({
@@ -169,10 +172,12 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * A present file that will not load settles its family badly: no column, and no falling
-   * through to another file. markdownlint-cli2 takes the first match in a family too, and
-   * refuses to run at all on a broken one — so reading a column out of the *next*
-   * candidate would be reading one markdownlint never reaches.
+   * A present file that will not load settles its family badly: no column,
+   * and no falling through to another file.
+   * markdownlint-cli2 takes the first match in a family too,
+   * and refuses to run at all on a broken one —
+   * so reading a column out of the *next* candidate would be reading one
+   * markdownlint never reaches.
    */
   it.each([
     ['cannot be parsed', { '.markdownlint.json': '{ this is not json\n' }],
@@ -192,9 +197,9 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * The bound is the point: unbounded, a `.markdownlint.json` in a home directory would
-   * decide the column a checkout is reflowed to. Here the configuration sits one level
-   * above the root, so it is out of reach.
+   * The bound is the point: unbounded,
+   * a `.markdownlint.json` in a home directory would decide the column a checkout is reflowed to.
+   * Here the configuration sits one level above the root, so it is out of reach.
    */
   it('does not climb past the repository root', async () => {
     const outer = sandbox({
@@ -212,9 +217,10 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * The doctrine, which had no unit test: it reached only through `spawnSync` in
-   * `cli.test.ts`, so the reading itself was never pinned — and it is read out of the
-   * same settled configuration as the column, by the same last-spelling-wins rule.
+   * The doctrine, which had no unit test: it reached only through `spawnSync` in `cli.test.ts`,
+   * so the reading itself was never pinned —
+   * and it is read out of the same settled configuration as the column,
+   * by the same last-spelling-wins rule.
    */
   it.each([['SEMBR003'], ['sembr-break-style'], ['sembr-one-sentence-per-line']])(
     'reads the doctrine stated under %s',
@@ -259,9 +265,9 @@ describe('configuredGeometry — what the repository states', () => {
 
   /**
    * The abbreviations, read for the same reason as the doctrine and under the same keys:
-   * the rule and the formatter have to agree about where a sentence ends. A list stated
-   * under one spelling of the rule and nothing under a later one leaves nothing stated,
-   * which is `lastStated`'s rule and not a special case here.
+   * the rule and the formatter have to agree about where a sentence ends.
+   * A list stated under one spelling of the rule and nothing under a later one leaves nothing
+   * stated, which is `lastStated`'s rule and not a special case here.
    */
   it.each([['SEMBR003'], ['sembr-break-style'], ['sembr-one-sentence-per-line']])(
     'reads the abbreviations stated under %s',
@@ -275,10 +281,10 @@ describe('configuredGeometry — what the repository states', () => {
   );
 
   /**
-   * **Both halves of "a list of strings", and no filesystem for either.** `stringList` is
-   * what rejects these, and the element half is the half that matters: `[42]` throws
-   * `a.toLowerCase is not a function` out of `sentence-splitter` mid-lint, so a reading
-   * that checked only `Array.isArray` would hand that straight to the splitter.
+   * **Both halves of "a list of strings", and no filesystem for either.**
+   * `stringList` is what rejects these, and the element half is the half that matters:
+   * `[42]` throws `a.toLowerCase is not a function` out of `sentence-splitter` mid-lint,
+   * so a reading that checked only `Array.isArray` would hand that straight to the splitter.
    */
   it.each([['fig.'], [3], [['fig.', 3]], [[null]], [{}]])('states no abbreviations for %p', (value) => {
     expect(abbreviationsOf({ SEMBR003: { abbreviations: value } })).toBeUndefined();
@@ -290,9 +296,9 @@ describe('configuredGeometry — what the repository states', () => {
 
   /**
    * **Only an explicit disable counts**, as only an explicit length counts for the column.
-   * Whether a rule is on is markdownlint's own resolution — `default`, tags, aliases — and
-   * reimplementing it here would be a second authority free to diverge from the first. A
-   * configuration that says nothing has not asked for ordinary spaces.
+   * Whether a rule is on is markdownlint's own resolution — `default`, tags, aliases —
+   * and reimplementing it here would be a second authority free to diverge from the first.
+   * A configuration that says nothing has not asked for ordinary spaces.
    */
   it.each([['SEMBR002'], ['sembr-non-breaking-space']])('reads the spacing turned off under %s', (key) => {
     expect(spacingOf({ [key]: false })).toBe(false);
@@ -307,8 +313,9 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * The doctrine turned off, read as such and not as silence: `sembr-format` has no
-   * doctrine to fall back to, so this is what lets it refuse rather than pick one.
+   * The doctrine turned off, read as such and not as silence:
+   * `sembr-format` has no doctrine to fall back to,
+   * so this is what lets it refuse rather than pick one.
    */
   it.each([['SEMBR003'], ['sembr-break-style']])('reads the doctrine turned off under %s', (key) => {
     expect(styleOf({ [key]: false })).toBe(false);
@@ -319,12 +326,14 @@ describe('configuredGeometry — what the repository states', () => {
   });
 
   /**
-   * **Only the authoritative reader's failure is evidence.** `markdownlint` is an optional
-   * peer; without it the reader falls back to `JSON.parse`, which reads `.json` and
-   * nothing else — so a `.jsonc` carrying a comment, the shape this package's own README
-   * prescribes, fails to parse for a reason that says nothing about the file. Refusing on
-   * it refused *every* file in such a repository, which is the opposite of the fallback's
-   * purpose: a consumer who installed this package alone must still be able to format.
+   * **Only the authoritative reader's failure is evidence.**
+   * `markdownlint` is an optional peer; without it the reader falls back to `JSON.parse`,
+   * which reads `.json` and nothing else — so a `.jsonc` carrying a comment,
+   * the shape this package's own README prescribes,
+   * fails to parse for a reason that says nothing about the file.
+   * Refusing on it refused *every* file in such a repository,
+   * which is the opposite of the fallback's purpose:
+   * a consumer who installed this package alone must still be able to format.
    */
   it('does not call a configuration unreadable when only the optional peer could read it', async () => {
     vi.resetModules();

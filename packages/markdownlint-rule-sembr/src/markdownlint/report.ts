@@ -1,16 +1,17 @@
 /**
  * How far a set of documents is from the rules — the `report` behind `sembr-report`.
  *
- * It exists because of one asymmetry. A repository that turns a rule off cannot
- * measure its own gap: `markdownlint-cli2` merges the directory's configuration
- * into whatever `--config` passes, so a `SEMBR003: false` wins and the CLI can
- * only ever report nothing. Reading the rules through the `markdownlint` library
- * instead takes no configuration from the filesystem, which is what makes the
- * number obtainable — and a number is what decides whether to turn the rule on.
+ * It exists because of one asymmetry.
+ * A repository that turns a rule off cannot measure its own gap:
+ * `markdownlint-cli2` merges the directory's configuration into whatever `--config` passes,
+ * so a `SEMBR003: false` wins and the CLI can only ever report nothing.
+ * Reading the rules through the `markdownlint` library instead takes no configuration from the
+ * filesystem, which is what makes the number obtainable —
+ * and a number is what decides whether to turn the rule on.
  *
- * Every rule the package ships, not a chosen one: the config to measure against
- * is derived from `rules`, so a rule added later is counted without touching
- * this.
+ * Every rule the package ships, not a chosen one:
+ * the config to measure against is derived from `rules`,
+ * so a rule added later is counted without touching this.
  */
 import { lint } from 'markdownlint/promise';
 import rules from './rules.ts';
@@ -19,16 +20,16 @@ import rules from './rules.ts';
  * Every rule on, and nothing else — markdownlint's own defaults are not the subject.
  *
  * Derived from `rules` and exported, so that a caller counting every rule — the report,
- * and the tests through `fixtures/rules.ts` — cannot name the set by hand. A set named by
- * tag drops a rule added under a third tag, and `SEMBR005` already carries neither of the
- * two obvious ones.
+ * and the tests through `fixtures/rules.ts` — cannot name the set by hand.
+ * A set named by tag drops a rule added under a third tag,
+ * and `SEMBR005` already carries neither of the two obvious ones.
  */
 /** How often each rule fired, by identifier. */
 export type Counts = Record<string, number>;
 
 /**
- * What the report answers: a row per file that reported anything, in **the caller's**
- * order, plus the totals and the denominator the caller prints.
+ * What the report answers: a row per file that reported anything, in **the caller's** order,
+ * plus the totals and the denominator the caller prints.
  */
 export type Report = {
   files: { file: string; counts: Counts; total: number }[];
@@ -45,16 +46,13 @@ export const EVERY_RULE = {
 /**
  * Count what each rule reports, per file and in total.
  *
- * A file with nothing to report is left out of `files` and still counted in `checked`, so
- * `files.length of checked` reads as the share of documents with something to say.
+ * A file with nothing to report is left out of `files` and still counted in `checked`,
+ * so `files.length of checked` reads as the share of documents with something to say.
  *
  * @param {string[]} files paths to lint
  * @returns {Promise<{
- *   files: { file: string, counts: Record<string, number>, total: number }[],
- *   checked: number,
- *   totals: Record<string, number>,
- *   total: number,
- * }>}
+ * files: { file: string, counts: Record<string, number>, total: number }[], checked:
+ * number, totals: Record<string, number>, total: number, }>}
  */
 export async function report(files: readonly string[]): Promise<Report> {
   if (files.length === 0) return { files: [], checked: 0, totals: {}, total: 0 };

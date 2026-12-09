@@ -2,16 +2,18 @@
 /**
  * `sembr-format [options] file…` — reflow each file to semantic line breaks in place.
  *
- * A thin bin around `format`: read, reflow, and write only when the rendered
- * document is unchanged (SemBr rule 2). Kept separate from the reflow so that
- * module stays a pure, importable pair of functions with no argv or I/O.
+ * A thin bin around `format`: read, reflow,
+ * and write only when the rendered document is unchanged (SemBr rule 2).
+ * Kept separate from the reflow so that module stays a pure,
+ * importable pair of functions with no argv or I/O.
  *
- * The ceiling is the one number a caller usually has: a column limit from a
- * `markdownlint` MD013 or a house style. It is the default width, because `wrap` hunts
- * backwards from the width — see `DEFAULTS` in the core's `geometry.ts`, which has the arithmetic —
- * and it is also the threshold the report counts against — see `overLong` for why that
- * count is close to MD013's and not the same. `config.ts` says why the number is read
- * rather than typed again.
+ * The ceiling is the one number a caller usually has:
+ * a column limit from a `markdownlint` MD013 or a house style.
+ * It is the default width, because `wrap` hunts backwards from the width —
+ * see `DEFAULTS` in the core's `geometry.ts`, which has the arithmetic —
+ * and it is also the threshold the report counts against —
+ * see `overLong` for why that count is close to MD013's and not the same.
+ * `config.ts` says why the number is read rather than typed again.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,13 +27,14 @@ import type { Geometry as ConfiguredGeometry } from '../markdownlint/config.ts';
 import { columnOf, configuredGeometry } from '../markdownlint/config.ts';
 
 /**
- * What one directory settles for this run: what the engine is told, plus where the numbers
- * came from and why the file may be refused.
+ * What one directory settles for this run: what the engine is told,
+ * plus where the numbers came from and why the file may be refused.
  *
- * **`Options` and not `Settings`**, which is the point: the abbreviations and the spacing
- * are passed as stated or not at all, because `reflow` reads silence as its own default
- * and a `false` written here would turn a configuration's silence into a decision. Only
- * the two numbers this bin always settles are required.
+ * **`Options` and not `Settings`**, which is the point:
+ * the abbreviations and the spacing are passed as stated or not at all,
+ * because `reflow` reads silence as its own default and a `false` written here would turn a
+ * configuration's silence into a decision.
+ * Only the two numbers this bin always settles are required.
  */
 type Geometry = Options & {
   ceiling: number;
@@ -58,10 +61,10 @@ A file is left untouched when the reflow would change the rendered document
 (SemBr rule 2). The exit status is 1 if any file was skipped, 2 on a bad option.`;
 
 /**
- * `parseArgs` hands back strings, and `Number('')` is `0` while `Number('12 lignes')` is
- * `NaN`. Either would pass silently: `length > NaN` is false for every line, so the
- * formatter would wrap nothing and still report success over a rewritten tree. A bad
- * value stops the run before the first write.
+ * `parseArgs` hands back strings, and `Number('')` is `0` while `Number('12 lignes')` is `NaN`.
+ * Either would pass silently: `length > NaN` is false for every line,
+ * so the formatter would wrap nothing and still report success over a rewritten tree.
+ * A bad value stops the run before the first write.
  *
  * What counts as a column is `columnOf`'s to say, in the module named after the concept,
  * so the flag and the configuration cannot come to disagree about it.
@@ -140,13 +143,14 @@ boundary could ever carry a break. Lower it, or raise the width.`,
 }
 
 /**
- * The geometry for one file: the flag wins, then that file's directory's markdownlint
- * configuration, then the default.
+ * The geometry for one file: the flag wins,
+ * then that file's directory's markdownlint configuration, then the default.
  *
- * **Resolved per file, not once for the working directory**, because markdownlint
- * resolves per file too: `sembr-format docs/adr/*.md` run from the repository root must
- * honour a `docs/adr/.markdownlint.json`, or the formatter writes a column MD013 rejects
- * — the drift this reading exists to prevent, in the one layout where the two disagree.
+ * **Resolved per file, not once for the working directory**,
+ * because markdownlint resolves per file too:
+ * `sembr-format docs/adr/*.md` run from the repository root must honour a
+ * `docs/adr/.markdownlint.json`, or the formatter writes a column MD013 rejects —
+ * the drift this reading exists to prevent, in the one layout where the two disagree.
  * Cached by directory, since a batch is usually one.
  */
 const cache = new Map<string, Geometry>();
@@ -172,8 +176,9 @@ async function geometryFor(file: string): Promise<Geometry> {
 }
 
 /**
- * The geometry the flags and one directory's configuration settle on, with a refusal
- * carried rather than thrown: it is settled once per directory and reported once per file,
+ * The geometry the flags and one directory's configuration settle on,
+ * with a refusal carried rather than thrown:
+ * it is settled once per directory and reported once per file,
  * so the two cannot be the same statement.
  */
 function geometryIn(settled: ConfiguredGeometry | undefined): Geometry {
@@ -217,17 +222,18 @@ const said = (from: string | undefined) => (from === undefined ? '' : ` (from ${
 /**
  * Why this geometry cannot be used, if it cannot.
  *
- * **A doctrine the configuration gets one letter wrong was read as the default**, and this
- * is the tool that *writes*: `semantic-break-only` rewrote a whole tree one sentence per
- * line, exit 0, nothing on stderr, and the user's only warning arrived afterwards from
- * `SEMBR003` — the rule, on the same file, reporting the unknown style the formatter had
- * already acted past. `--style` was validated up front and this was not.
+ * **A doctrine the configuration gets one letter wrong was read as the default**,
+ * and this is the tool that *writes*:
+ * `semantic-break-only` rewrote a whole tree one sentence per line, exit 0, nothing on stderr,
+ * and the user's only warning arrived afterwards from `SEMBR003` — the rule,
+ * on the same file, reporting the unknown style the formatter had already acted past.
+ * `--style` was validated up front and this was not.
  *
- * `minLine` and the width are validated apart, so nothing else stops a pair that disables
- * the tool: `latestCut` ends its scan as soon as the head falls below `minLine`, so a
- * `minLine` at or above the width means the hunt for a boundary never runs one iteration
- * and every break is the column's — silently, from a formatter whose whole purpose is the
- * opposite.
+ * `minLine` and the width are validated apart,
+ * so nothing else stops a pair that disables the tool:
+ * `latestCut` ends its scan as soon as the head falls below `minLine`,
+ * so a `minLine` at or above the width means the hunt for a boundary never runs one iteration and
+ * every break is the column's — silently, from a formatter whose whole purpose is the opposite.
  */
 function refusalOf({
   style,
@@ -264,10 +270,10 @@ function refusalOf({
 }
 
 /**
- * Whether the room left to hunt a boundary in is narrow enough to be worth a word. Silent
- * when the geometry is refused outright: the two conditions overlap — a `minLine` at or
- * above the width is also more than half of it — and a warning about a geometry nothing
- * will use only buries the refusal.
+ * Whether the room left to hunt a boundary in is narrow enough to be worth a word.
+ * Silent when the geometry is refused outright: the two conditions overlap —
+ * a `minLine` at or above the width is also more than half of it —
+ * and a warning about a geometry nothing will use only buries the refusal.
  */
 function warnIfNarrow({
   width,

@@ -34,12 +34,22 @@ Every one of those guards was checked by breaking it:
 disabling the prose refusal fails seven tests,
 disabling the fence tracking fails exactly one, dropping a single word from a run fails five.
 
-**Measured on this repository's own eleven source files**, at width 100:
-mid-line sentence ends in docblock prose go from **111 to 15**,
-and lines over 100 columns from **0 to 0** — this code is already inside the ceiling,
+**Measured over this repository's own 17 source files**, at width 100,
+before and after applying it: mid-line sentence ends in comment prose go from **197 to 75**,
+and lines over 100 columns from **0 to 0** — this code was already inside the ceiling,
 so length is not what the tool is for here.
-The figure comes from a probe, not from a command the repository can run,
-because the piece below is missing.
+
+An earlier note in this file said 111 to 15, which compared two different measurements:
+11 files found by a regex against 17 found by the parser.
+One method on both sides, or the figure flatters.
+
+The residue of 75 is two things and the measure cannot separate them.
+`wrap` emits a sentence unbroken when every candidate break is one a rule would flag,
+which leaves a mid-line end by design;
+and the probe reads inside emphasis spans that the reflow had masked,
+so it counts ends the reflow never saw.
+That it cannot tell them apart is the argument for the reporter on the list below:
+a figure needs a mechanism, and a probe is not one.
 
 ## Which linter can host it
 

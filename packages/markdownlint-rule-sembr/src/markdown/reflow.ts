@@ -1,18 +1,19 @@
 /**
  * Semantic line breaks over a whole Markdown document — the `format` behind `sembr-format`.
  *
- * The lint rule can only edit the line it reports on, so `--fix` breaks after a
- * sentence and leaves the rest of the old wrapping where it was. Reflowing means
- * unwrapping the block first, and that is a formatter's job, not a linter's.
+ * The lint rule can only edit the line it reports on,
+ * so `--fix` breaks after a sentence and leaves the rest of the old wrapping where it was.
+ * Reflowing means unwrapping the block first, and that is a formatter's job, not a linter's.
  *
  * This is the driver, and the only thing in the package that holds both halves at once:
- * the block model comes from `./dialect.ts`, the wrapping from
- * `@larriereguichet/sembr-core/geometry`, and nothing here decides where a line may break.
- * Each prose block is joined, split into sentences (via the shared `sentencesOf`, so the
- * result is a line the rule accepts), and handed to the engine. Code, tables, headings and
- * link definitions are copied through untouched. `format` returns the reflowed text;
- * `render` — from the dialect — gives the document as HTML, and `sembr-format` compares the
- * two and only writes when they match.
+ * the block model comes from `./dialect.ts`,
+ * the wrapping from `@larriereguichet/sembr-core/geometry`,
+ * and nothing here decides where a line may break.
+ * Each prose block is joined, split into sentences (via the shared `sentencesOf`,
+ * so the result is a line the rule accepts), and handed to the engine.
+ * Code, tables, headings and link definitions are copied through untouched.
+ * `format` returns the reflowed text; `render` — from the dialect — gives the document as HTML,
+ * and `sembr-format` compares the two and only writes when they match.
  */
 
 import type { Options } from '@larriereguichet/sembr-core/geometry';
@@ -26,11 +27,11 @@ type Engine = ReturnType<typeof engine>;
 /**
  * Emit one paragraph block as semantic lines, forced breaks preserved.
  *
- * The block is split into flow segments at forced breaks — a hard line break, and
- * a GitHub/GitLab alert marker (`[!NOTE]`), which must stay alone or it stops
- * being one. Each segment is joined and reflowed; `sentencesOf` has already
- * stitched every seam the rule would re-split on (abbreviations, emphasis spans,
- * closing delimiters), so each node is one line, wrapped where it is too long.
+ * The block is split into flow segments at forced breaks — a hard line break,
+ * and a GitHub/GitLab alert marker (`[!NOTE]`), which must stay alone or it stops being one.
+ * Each segment is joined and reflowed;
+ * `sentencesOf` has already stitched every seam the rule would re-split on (abbreviations,
+ * emphasis spans, closing delimiters), so each node is one line, wrapped where it is too long.
  */
 function emit(block: string[], { lines }: Engine): string[] {
   const [lead = '', quote = '', bullet = ''] = LEAD.exec(block[0]) ?? [];
@@ -75,15 +76,15 @@ function emit(block: string[], { lines }: Engine): string[] {
 }
 
 /**
- * The reflowed text, and the 1-based line numbers of its output that came from a
- * paragraph — the lines a reflow could have shortened.
+ * The reflowed text, and the 1-based line numbers of its output that came from a paragraph —
+ * the lines a reflow could have shortened.
  *
- * `format` is this without the second half, which is the whole public API. The CLI wants
- * both, and asking a second time cost a **fourth micromark parse per file**: `format`
- * parses once to find the paragraphs, then `render` twice for the SemBr rule-2 check, and
- * a separate `proseLineNumbers(formatted)` parsed the output again to recover a block
- * model this function had already walked. Measured over 46 files: 585 ms of a 5.0 s pass,
- * and removing it took the pass to 4.5 s.
+ * `format` is this without the second half, which is the whole public API.
+ * The CLI wants both, and asking a second time cost a **fourth micromark parse per file**:
+ * `format` parses once to find the paragraphs, then `render` twice for the SemBr rule-2 check,
+ * and a separate `proseLineNumbers(formatted)` parsed the output again to recover a block model
+ * this function had already walked.
+ * Measured over 46 files: 585 ms of a 5.0 s pass, and removing it took the pass to 4.5 s.
  */
 export function reflow(source: string, options: Options = {}): { text: string; prose: Set<number> } {
   // Bound once for the document: the notation never changes within a run, and neither do
@@ -140,29 +141,32 @@ export function reflow(source: string, options: Options = {}): { text: string; p
 export const format = (source: string, options?: Options): string => reflow(source, options).text;
 
 /**
- * How many lines of `text` are longer than `ceiling` and are a reflow's business — which
- * is to say, how many it could not shorten.
+ * How many lines of `text` are longer than `ceiling` and are a reflow's business —
+ * which is to say, how many it could not shorten.
  *
- * Beside `reflow`, which produces the `prose` this reads, and **exported** because two
- * callers need the same number: `sembr-format` prints it, and the golden harness asserts it
- * over the whole corpus. It lived in the bin, where the shipped measure had no test of its
- * own and the harness wrote a second copy that split on `\n` alone — the one mistake the
- * paragraph below exists to forbid.
+ * Beside `reflow`, which produces the `prose` this reads,
+ * and **exported** because two callers need the same number: `sembr-format` prints it,
+ * and the golden harness asserts it over the whole corpus.
+ * It lived in the bin, where the shipped measure had no test of its own and the harness wrote a
+ * second copy that split on `\n` alone — the one mistake the paragraph below exists to forbid.
  *
- * The block model is the driver's, and `reflow` hands it over rather than being asked
- * again: only a paragraph line counts. Three hand-written tests stood here before and each
- * was wrong in turn — a fence tracker that a `~~~` inside a ``` block desynchronised, a `|`
- * check, and a four-space rule that exempted the continuation lines of a nested list, the
- * very lines a reflow produces. Asking the renderer is shorter and right.
+ * The block model is the driver's, and `reflow` hands it over rather than being asked again:
+ * only a paragraph line counts.
+ * Three hand-written tests stood here before and each was wrong in turn —
+ * a fence tracker that a `~~~` inside a ``` block desynchronised, a `|` check,
+ * and a four-space rule that exempted the continuation lines of a nested list,
+ * the very lines a reflow produces.
+ * Asking the renderer is shorter and right.
  *
- * The split matches `format`'s own, because `format` preserves CRLF: splitting on `\n`
- * alone left a `\r` on every line of such a document and counted each one column too long,
- * and read a lone-CR document as a single line.
+ * The split matches `format`'s own, because `format` preserves CRLF:
+ * splitting on `\n` alone left a `\r` on every line of such a document and counted each one column
+ * too long, and read a lone-CR document as a single line.
  *
- * **This is still not MD013's count, and the two can disagree.** MD013 also exempts, unless
- * `strict`, a line carrying no space past the limit — a long URL — and honours
- * `headings: false`. So read the number as "lines this tool could not shorten", and
- * `markdownlint` as the one that decides whether they fail.
+ * **This is still not MD013's count, and the two can disagree.** MD013 also exempts,
+ * unless `strict`, a line carrying no space past the limit — a long URL —
+ * and honours `headings: false`.
+ * So read the number as "lines this tool could not shorten",
+ * and `markdownlint` as the one that decides whether they fail.
  */
 export const overLong = (text: string, prose: Set<number>, ceiling: number): number =>
   text.split(/\r\n|\r|\n/).filter((line, index) => prose.has(index + 1) && line.length > ceiling).length;

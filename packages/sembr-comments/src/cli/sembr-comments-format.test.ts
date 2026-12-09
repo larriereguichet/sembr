@@ -1,10 +1,10 @@
 /**
  * The bin, spawned — because what a consumer runs is the process, not the module.
  *
- * `docblock.test.ts` holds the invariants and `sources.test.ts` holds the lexing; what is
- * left to this file is the part only a process has: that it writes, that `--check` does
- * not, that running twice changes nothing, and that a bad width is refused before a single
- * file is touched.
+ * `docblock.test.ts` holds the invariants and `sources.test.ts` holds the lexing;
+ * what is left to this file is the part only a process has: that it writes,
+ * that `--check` does not, that running twice changes nothing,
+ * and that a bad width is refused before a single file is touched.
  */
 
 import { spawnSync } from 'node:child_process';

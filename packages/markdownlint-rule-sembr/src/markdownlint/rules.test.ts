@@ -53,10 +53,10 @@ describe('SEMBR002 — non-breaking spaces', () => {
   });
 
   /**
-   * A shortcut or collapsed reference's label is the **link key**, not prose: substituting
-   * there stops it matching its definition, the link renders as literal brackets, and
-   * `--fix` had written that silently at exit 0. The report goes with the fix, since a
-   * reader told to put a non-breaking space there would break the link by hand.
+   * A shortcut or collapsed reference's label is the **link key**, not prose:
+   * substituting there stops it matching its definition, the link renders as literal brackets,
+   * and `--fix` had written that silently at exit 0. The report goes with the fix,
+   * since a reader told to put a non-breaking space there would break the link by hand.
    */
   it('says nothing inside a reference label that is the link key', async () => {
     const forms = [
@@ -70,8 +70,8 @@ describe('SEMBR002 — non-breaking spaces', () => {
   });
 
   /**
-   * The control, and the reason the reading is by token and not by bracket: a full
-   * reference states its key separately, so its text is prose like any other.
+   * The control, and the reason the reading is by token and not by bracket:
+   * a full reference states its key separately, so its text is prose like any other.
    */
   it('still reports inside a full reference, whose text is not its key', async () => {
     const doc = 'Voir [le texte ; suite][clef] ici.\n\n[clef]: https://example.org\n';
@@ -232,11 +232,12 @@ describe('SEMBR003 — the per-line/whole-block seam', () => {
 });
 
 /**
- * One rule with a `style`, which is markdownlint's own answer to two legitimate
- * conventions on one subject — `MD003 heading-style`, `MD004 ul-style`,
- * `MD048 code-fence-style`, each reading `params.config.style`. Measured on the 49
- * built-in rules: no variant form, no competing pair, and nine numbers retired because a
- * superseded rule is deleted rather than kept beside its successor.
+ * One rule with a `style`, which is markdownlint's own answer to two legitimate conventions on one
+ * subject — `MD003 heading-style`, `MD004 ul-style`, `MD048 code-fence-style`,
+ * each reading `params.config.style`.
+ * Measured on the 49 built-in rules: no variant form, no competing pair,
+ * and nine numbers retired because a superseded rule is deleted rather
+ * than kept beside its successor.
  */
 describe('SEMBR003 — the break style', () => {
   it('answers to all three of its names as a configuration key', async () => {
@@ -247,11 +248,12 @@ describe('SEMBR003 — the break style', () => {
   });
 
   /**
-   * **The seam that was a coincidence.** A setext heading is prose to a negative
-   * "everything but code and tables" filter and a heading to micromark, so subtracting
-   * `atxHeading` by hand reported a line `sembr-format` will never reflow: the rule asked
-   * for a break the formatter could not make, and `--fix` was the only way out. Asking
-   * micromark for `paragraph` gives exactly the set the formatter touches.
+   * **The seam that was a coincidence.**
+   * A setext heading is prose to a negative "everything but code and tables" filter and a heading
+   * to micromark, so subtracting `atxHeading` by hand reported a line `sembr-format` will never
+   * reflow: the rule asked for a break the formatter could not make,
+   * and `--fix` was the only way out.
+   * Asking micromark for `paragraph` gives exactly the set the formatter touches.
    */
   it('leaves a setext heading alone, as the formatter does', async () => {
     const doc = 'Une phrase. Une autre.\n====\n\nUn para. Et une suite.\n';
@@ -270,9 +272,9 @@ describe('SEMBR003 — the break style', () => {
   });
 
   /**
-   * A typo in the style decides how a whole tree gets written, so it is reported rather
-   * than silently read as the default — the safe direction for a value nothing else
-   * validates.
+   * A typo in the style decides how a whole tree gets written,
+   * so it is reported rather than silently read as the default —
+   * the safe direction for a value nothing else validates.
    */
   it('reports an unknown style instead of falling back to the default', async () => {
     const errors = await check('SEMBR003', '# T\n\nUne phrase seule.\n', { style: 'sentences' });
@@ -281,13 +283,14 @@ describe('SEMBR003 — the break style', () => {
   });
 
   /**
-   * Under the second doctrine this rule **stands aside**, and that is the design rather
-   * than a gap: judging whether a break had something better to take needs the column,
-   * and a rule sees only its own config entry — measured, it cannot read
-   * `MD013.line_length`. `sembr-format` can, so there the formatter is the enforcement.
+   * Under the second doctrine this rule **stands aside**,
+   * and that is the design rather than a gap:
+   * judging whether a break had something better to take needs the column,
+   * and a rule sees only its own config entry — measured, it cannot read `MD013.line_length`.
+   * `sembr-format` can, so there the formatter is the enforcement.
    *
-   * The cost is that nothing lints the breaks then, so a hand-edited document drifts
-   * until someone reruns the formatter.
+   * The cost is that nothing lints the breaks then,
+   * so a hand-edited document drifts until someone reruns the formatter.
    */
   it('accepts two sentences on a line under semantic-breaks-only', async () => {
     const doc = '# T\n\nUne phrase. Une autre.\n';
@@ -307,9 +310,10 @@ describe('SEMBR003 — the break style', () => {
 });
 
 /**
- * The half `SEMBR003` cannot see. It reads where a sentence *starts*, so a line ending
- * mid-clause is invisible to it — and over this package's own corpus the two are
- * different quantities: 432 mid-line sentence starts against 843 function-word endings,
+ * The half `SEMBR003` cannot see.
+ * It reads where a sentence *starts*, so a line ending mid-clause is invisible to it —
+ * and over this package's own corpus the two are different quantities:
+ * 432 mid-line sentence starts against 843 function-word endings,
  * falling to 0 and 48 after a reflow, measured at a width of 120.
  */
 describe('SEMBR005 — the function-word tell', () => {
@@ -331,9 +335,9 @@ describe('SEMBR005 — the function-word tell', () => {
   });
 
   /**
-   * A hard line break is the author's break, not the column's — and `format` keeps it, so
-   * the report could never be cleared by a reflow. Permanent, and inflating the one number
-   * the rule exists to produce.
+   * A hard line break is the author's break, not the column's — and `format` keeps it,
+   * so the report could never be cleared by a reflow.
+   * Permanent, and inflating the one number the rule exists to produce.
    */
   it('exempts a line a hard break ends', async () => {
     expect(await check('SEMBR005', '# T\n\nUne ligne qui finit sur the  \nla suite ici.\n')).toEqual([]);
@@ -341,10 +345,11 @@ describe('SEMBR005 — the function-word tell', () => {
   });
 
   /**
-   * Emphasis is prose — `MASKED_SPANS` carries neither `emphasis` nor `strong`, a sentence
-   * being able to end inside one — so the word was always there and the tell was missed for
-   * want of stripping the markers off it. Three lines over a 42-document corpus, against
-   * 843: small, and a measure that misses silently is not.
+   * Emphasis is prose — `MASKED_SPANS` carries neither `emphasis` nor `strong`,
+   * a sentence being able to end inside one —
+   * so the word was always there and the tell was missed for want of stripping the markers off it.
+   * Three lines over a 42-document corpus, against 843: small,
+   * and a measure that misses silently is not.
    */
   it('sees a function word emphasis surrounds', async () => {
     expect(await check('SEMBR005', '# T\n\nThe external block first in the DOM *and*\nthen the rest.\n')).toHaveLength(
@@ -353,8 +358,8 @@ describe('SEMBR005 — the function-word tell', () => {
   });
 
   /**
-   * A code span is a technical token, not the English word it spells — so the markers that
-   * come off are emphasis's, and a backtick stays on.
+   * A code span is a technical token, not the English word it spells —
+   * so the markers that come off are emphasis's, and a backtick stays on.
    */
   it('leaves a code span alone', async () => {
     expect(await check('SEMBR005', '# T\n\nThe flag to pass is `the`\nthen the rest.\n')).toEqual([]);
@@ -372,10 +377,10 @@ describe('SEMBR005 — the function-word tell', () => {
   });
 
   /**
-   * It cannot be a gate, and this is why: `wrap`'s last resort emits one on purpose, when
-   * a sentence holds no internal punctuation and the ceiling is in the way. So it carries
-   * `sembr-measure` and not `sembr`, the switch the enforcing rules share — and giving it
-   * that switch turned three lockstep tests red at once.
+   * It cannot be a gate, and this is why: `wrap`'s last resort emits one on purpose,
+   * when a sentence holds no internal punctuation and the ceiling is in the way.
+   * So it carries `sembr-measure` and not `sembr`, the switch the enforcing rules share —
+   * and giving it that switch turned three lockstep tests red at once.
    */
   it('is off under the switch the enforcing rules share', async () => {
     const doc = '# T\n\nUne ligne qui finit sur the\nla suite de la phrase.\n';

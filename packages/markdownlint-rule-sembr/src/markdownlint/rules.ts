@@ -2,22 +2,23 @@
  * markdownlint rules in support of semantic line breaks (https://sembr.org).
  *
  * Where a line *should* break is a question of meaning, and no rule answers it.
- * These check what a machine can decide around the break: a line that never
- * broke where a sentence ended, a break that stranded punctuation, a break that
- * split a code span, and the non-breaking spaces that stop a break happening
- * where French typography forbids one. The fifth measures rather than checks: a
- * line ending on a function word, where no clause ends, so the column chose
- * that break.
+ * These check what a machine can decide around the break:
+ * a line that never broke where a sentence ended, a break that stranded punctuation,
+ * a break that split a code span,
+ * and the non-breaking spaces that stop a break happening where French typography forbids one.
+ * The fifth measures rather than checks: a line ending on a function word, where no clause ends,
+ * so the column chose that break.
  *
  * **What this file is, and what a consumer must be served, are not the same thing.**
- * markdownlint loads a custom rule as a module, and loading *this* module works: a path
- * outside `node_modules` has its types stripped by Node with no flag, which is how the
- * repository lints itself with the rule it publishes.
+ * markdownlint loads a custom rule as a module, and loading *this* module works:
+ * a path outside `node_modules` has its types stripped by Node with no flag,
+ * which is how the repository lints itself with the rule it publishes.
  *
- * It does not follow that the TypeScript can be published as it stands, and the docblock
- * here claimed it did. Node refuses to strip types for any file **under `node_modules`**
- * — `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, by policy and not by version — so a
- * consumer resolving `markdownlint-rule-sembr` to a `.ts` entry cannot import it at all.
+ * It does not follow that the TypeScript can be published as it stands,
+ * and the docblock here claimed it did.
+ * Node refuses to strip types for any file **under `node_modules`** —
+ * `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, by policy and not by version —
+ * so a consumer resolving `markdownlint-rule-sembr` to a `.ts` entry cannot import it at all.
  * The published entry points have to be JavaScript, whatever this file is written in.
  */
 
@@ -36,17 +37,17 @@ import { emphasisSpans, HARD_BREAK, LEADING_MARKUP } from '../markdown/dialect.t
 import { BREAK_STYLE_NAMES, SPACING_NAMES, stringList } from './parameters.ts';
 
 /**
- * Blocks whose lines are not prose at all. Their content is skipped whole,
- * because a colon in a shell command or a table cell is not a typography
- * mistake.
+ * Blocks whose lines are not prose at all.
+ * Their content is skipped whole,
+ * because a colon in a shell command or a table cell is not a typography mistake.
  */
 const SKIPPED_BLOCKS = ['codeFenced', 'codeIndented', 'htmlFlow', 'table'];
 
 /**
- * Spans masked inside a line that is otherwise prose. `resource` is the
- * `(destination)` half of a link, so link *text* stays visible — it is prose
- * and it is where a sentence can end. Except where that text is also the link's
- * key, which `linkKeys` reads apart.
+ * Spans masked inside a line that is otherwise prose.
+ * `resource` is the `(destination)` half of a link, so link *text* stays visible —
+ * it is prose and it is where a sentence can end.
+ * Except where that text is also the link's key, which `linkKeys` reads apart.
  */
 const MASKED_SPANS = ['codeText', 'resource', 'definition', 'reference', 'autolink', 'htmlText', 'image'];
 
@@ -56,17 +57,18 @@ const FILLER = 'x';
 /**
  * The label spans that are a link's **key** rather than its prose.
  *
- * A reference link states its key in one of two places. A full `[text][key]` states it
- * apart, as the `referenceString` inside `reference`, which `MASKED_SPANS` already hides —
- * so its text is prose like any other. A shortcut `[key]` and a collapsed `[key][]` have
- * no second bracket to hold it: the label is the key, prose to the reader and an
- * identifier to the parser at once.
+ * A reference link states its key in one of two places.
+ * A full `[text][key]` states it apart, as the `referenceString` inside `reference`,
+ * which `MASKED_SPANS` already hides — so its text is prose like any other.
+ * A shortcut `[key]` and a collapsed `[key][]` have no second bracket to hold it:
+ * the label is the key, prose to the reader and an identifier to the parser at once.
  *
- * **A character written there unresolves the link**, and the brackets render as
- * themselves: `SEMBR002` reported the space inside such a label and offered a `fixInfo`
- * for it, so `markdownlint --fix` broke the link and exited 0. Masking is the whole fix,
- * for the report as much as for the repair — a reader told to put a non-breaking space
- * there would break the link by hand.
+ * **A character written there unresolves the link**,
+ * and the brackets render as themselves:
+ * `SEMBR002` reported the space inside such a label and offered a `fixInfo` for it,
+ * so `markdownlint --fix` broke the link and exited 0. Masking is the whole fix,
+ * for the report as much as for the repair —
+ * a reader told to put a non-breaking space there would break the link by hand.
  */
 function linkKeys(tokens: MicromarkToken[]): MicromarkToken[] {
   const keys: MicromarkToken[] = [];
@@ -84,12 +86,12 @@ function linkKeys(tokens: MicromarkToken[]): MicromarkToken[] {
 }
 
 /**
- * The document as prose: one entry per line, `null` where the line is not prose
- * at all, and non-prose spans replaced character for character.
+ * The document as prose: one entry per line, `null` where the line is not prose at all,
+ * and non-prose spans replaced character for character.
  *
- * Masking rather than dropping is what lets a rule report a column: an offset
- * read from this view addresses the same character in the source, which is what
- * `fixInfo` needs.
+ * Masking rather than dropping is what lets a rule report a column:
+ * an offset read from this view addresses the same character in the source,
+ * which is what `fixInfo` needs.
  */
 function proseLines(params: RuleParams): (string | null)[] {
   const tokens = params.parsers.micromark.tokens as MicromarkToken[];
@@ -173,21 +175,22 @@ function continuationPrefix(source: string): string {
 }
 
 /**
- * The doctrines this rule can enforce, and why it is one rule with a `style` rather than
- * two rules.
+ * The doctrines this rule can enforce, and why it is one rule with a `style` rather than two rules.
  *
- * markdownlint's own answer to two legitimate conventions on one subject is a `style`
- * parameter — `MD003 heading-style`, `MD004 ul-style`, `MD048 code-fence-style`, each
- * reading `params.config.style`. In 49 built-in rules there is no variant form and no
- * pair of competing rules: a superseded rule is deleted and its number retired, nine of
- * them so far. Two rules here would also break both of this package's "turn it all on"
- * switches, the `sembr` tag and `report.ts`'s `EVERY_RULE`, since every document would
- * fail one doctrine or the other.
+ * markdownlint's own answer to two legitimate conventions on one subject is a `style` parameter —
+ * `MD003 heading-style`, `MD004 ul-style`, `MD048 code-fence-style`,
+ * each reading `params.config.style`.
+ * In 49 built-in rules there is no variant form and no pair of competing rules:
+ * a superseded rule is deleted and its number retired, nine of them so far.
+ * Two rules here would also break both of this package's "turn it all on" switches,
+ * the `sembr` tag and `report.ts`'s `EVERY_RULE`,
+ * since every document would fail one doctrine or the other.
  *
  * - `one-sentence-per-line` is the spec, item 4's MUST, and the default.
  * - `semantic-breaks-only` is the weaker reading: the column decides *whether* to break,
- *   the meaning decides *where*. Two whole sentences may share a line if they fit. It is
- *   a deliberate deviation from item 4, which `README.md` records as one.
+ * the meaning decides *where*.
+ * Two whole sentences may share a line if they fit.
+ * It is a deliberate deviation from item 4, which `README.md` records as one.
  */
 const breakStyle: Rule = {
   names: BREAK_STYLE_NAMES,
@@ -294,22 +297,27 @@ const splitInlineSpan: Rule = {
 };
 
 /**
- * The function-word tell: a line that ends on an article, a preposition, a conjunction or
- * a pronoun broke where no clause closes, so the column chose that break and not the
- * meaning. It is the half `SEMBR003` cannot see — that rule reads where a sentence
- * *starts* — and the better proxy for a break nobody meant. Measured over a 42-document
- * corpus at a width of 120: 843 such lines in the source, 48 after a reflow.
+ * The function-word tell: a line that ends on an article, a preposition,
+ * a conjunction or a pronoun broke where no clause closes,
+ * so the column chose that break and not the meaning.
+ * It is the half `SEMBR003` cannot see — that rule reads where a sentence *starts* —
+ * and the better proxy for a break nobody meant.
+ * Measured over a 42-document corpus at a width of 120:
+ * 843 such lines in the source, 48 after a reflow.
  *
- * **Off by default, and a measure rather than a gate**, which is why it ships at all:
- * `sembr-report` exists to count every rule the package has, including the ones a
- * configuration disables, and this is the number that repository had no way to see.
+ * **Off by default, and a measure rather than a gate**,
+ * which is why it ships at all:
+ * `sembr-report` exists to count every rule the package has,
+ * including the ones a configuration disables,
+ * and this is the number that repository had no way to see.
  *
- * It cannot be a gate, and the reason is in the core's `geometry.ts`: `wrap`'s last resort emits a
- * column-chosen break on purpose, when a sentence holds no internal punctuation and the
- * ceiling is in the way — which item 6 of the spec permits. So a conforming formatter
- * produces a few of these, and a repository that turned this on as an error would be
- * fighting its own `--fix`. No `fixInfo` either: moving a break is reflowing, which is a
- * formatter's job.
+ * It cannot be a gate, and the reason is in the core's `geometry.ts`:
+ * `wrap`'s last resort emits a column-chosen break on purpose,
+ * when a sentence holds no internal punctuation and the ceiling is in the way —
+ * which item 6 of the spec permits.
+ * So a conforming formatter produces a few of these,
+ * and a repository that turned this on as an error would be fighting its own `--fix`.
+ * No `fixInfo` either: moving a break is reflowing, which is a formatter's job.
  */
 const columnChosenBreak: Rule = {
   names: ['SEMBR005', 'sembr-column-chosen-break'],
