@@ -22,7 +22,6 @@ npm install --save-dev markdownlint-rule-sembr
 ```
 
 It needs Node 22 or later.
-The package ships compiled JavaScript with its types, so you need no build step.
 
 In `.markdownlint-cli2.jsonc`:
 
