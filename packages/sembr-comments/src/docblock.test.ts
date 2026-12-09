@@ -95,6 +95,7 @@ describe('the lines a docblock refuses to reflow', () => {
     ['a heading', ' * ## un titre assez long pour dépasser largement la largeur demandée'],
     ['a table row', ' * | une | table | dont la ligne dépasse largement la largeur demandée |'],
     ['a blockquote', ' * > une citation assez longue pour dépasser largement la largeur'],
+    ['an indented line', ' *   la suite indentée d’un élément, assez longue pour dépasser la largeur'],
   ];
   for (const [what, line] of cases) {
     it(`leaves ${what} byte-identical`, () => {

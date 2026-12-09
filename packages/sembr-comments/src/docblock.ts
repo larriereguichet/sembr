@@ -45,7 +45,7 @@ const MARKER = /^(\s*\*?[ \t]?)(.*)$/;
  * The fence is tracked by the caller,
  * since its *contents* are prose-shaped and must be refused all the same.
  */
-const NOT_PROSE = /^(?:$|@\w|[-+*]\s|\d{1,9}[.)]\s|#{1,6}\s|>|\||```|~~~|={2,}\s*$|-{2,}\s*$)/;
+const NOT_PROSE = /^(?:$|\s|@\w|[-+*]\s|\d{1,9}[.)]\s|#{1,6}\s|>|\||```|~~~|={2,}\s*$|-{2,}\s*$)/;
 
 /** A fence opening or closing, read on a line's own content. */
 const FENCE = /^(?:```|~~~)/;
