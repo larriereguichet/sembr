@@ -24,7 +24,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { DEFAULTS } from '@larriereguichet/sembr-core/geometry';
-import { reflowComments, words } from '../docblock.ts';
+import { overLong, reflowComments, words } from '../docblock.ts';
 import { commentRanges } from '../sources.ts';
 
 const { values, positionals } = parseArgs({
@@ -71,8 +71,9 @@ for (const path of positionals) {
   }
   const ranges = commentRanges(source, path);
   const reflowed = reflowComments(source, ranges, { width, spacing: false });
+  const residue = (text: string) => overLong(text, commentRanges(text, path), width);
   if (reflowed === source) {
-    console.log(`${path}: ${ranges.length} comments, unchanged`);
+    console.log(`${path}: ${ranges.length} comments, unchanged, ${residue(source)} over ${width}`);
     continue;
   }
   // The render check's stand-in, and the reason a wrong lexer cannot quietly rewrite code:
@@ -92,7 +93,13 @@ for (const path of positionals) {
   }
   changed++;
   const lines = (text: string) => text.split(/\r\n|\r|\n/).length;
-  console.log(`${path}: ${ranges.length} comments, ${lines(source)} → ${lines(reflowed)} lines`);
+  // The residue is printed on every run, not only when it is non-zero: a number that
+  // appears solely on failure is one a reader stops expecting, and `sembr-format` prints
+  // its own the same way.
+  console.log(
+    `${path}: ${ranges.length} comments, ${lines(source)} → ${lines(reflowed)} lines, ` +
+      `${residue(source)} → ${residue(reflowed)} over ${width}`,
+  );
   if (!values.check) writeFileSync(path, reflowed);
 }
 

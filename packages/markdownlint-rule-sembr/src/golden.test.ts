@@ -8,10 +8,11 @@ import { overLong, reflow } from './markdown/reflow.ts';
 /**
  * **The golden harness: the formatter's whole output, frozen.**
  *
- * A change that moves `tokenize`, `latestCut` and the length measurement together is not
- * covered by tests written to remembered cases, however many of them are green. This file
- * is the other kind of instrument: the point is not that the bytes are *right*, it is that
- * a diff shows **exactly** which lines a change moves, in review, before it is believed.
+ * A change that moves `tokenize`,
+ * `latestCut` and the length measurement together is not covered by tests written to remembered
+ * cases, however many of them are green.
+ * This file is the other kind of instrument: the point is not that the bytes are *right*,
+ * it is that a diff shows **exactly** which lines a change moves, in review, before it is believed.
  *
  * Four assertions per run, in rising order of what they would catch:
  *
@@ -20,56 +21,64 @@ import { overLong, reflow } from './markdown/reflow.ts';
  * 3. the enforcing rules over the output, under the doctrine it was written with;
  * 4. the **residue**: prose lines the formatter could not bring under the width.
  *
- * **What keeps `-u` honest is that only the first survives it.** Regenerating rewrites the
- * bytes and leaves 2, 3 and 4 asserting what they asserted before, so a regeneration can
- * absorb a formatting change but not a broken render, a document the rules reject, or a
- * line the formatter failed to shorten. Without that asymmetry the whole file would be a
- * ratchet anyone could release.
+ * **What keeps `-u` honest is that only the first survives it.**
+ * Regenerating rewrites the bytes and leaves 2, 3 and 4 asserting what they asserted before,
+ * so a regeneration can absorb a formatting change but not a broken render,
+ * a document the rules reject, or a line the formatter failed to shorten.
+ * Without that asymmetry the whole file would be a ratchet anyone could release.
  *
- * **Assertion 3 is weaker on the packed runs than it looks**, and the asymmetry above
- * should not be read as covering them evenly: under `semantic-breaks-only` the rule that
- * judges where a break falls stands aside by design, and `SEMBR005` is excluded by its own
- * tag, so six of the twenty-four runs are checked by `SEMBR001`, `002` and `004` alone.
+ * **Assertion 3 is weaker on the packed runs than it looks**,
+ * and the asymmetry above should not be read as covering them evenly:
+ * under `semantic-breaks-only` the rule that judges where a break falls stands aside by design,
+ * and `SEMBR005` is excluded by its own tag,
+ * so six of the twenty-four runs are checked by `SEMBR001`, `002` and `004` alone.
  * There, break placement is held by assertion 4 and by the bytes, and by nothing else.
  *
- * The blind spot `toMatchFileSnapshot` leaves has two halves and only one is unclosable. A
- * *missing* golden is written and passes, and no test can see that: vitest flushes the
- * files after the run, so a check expecting them all fails on a cold regeneration.
- * Reviewing the commit closes that half — a golden file is new output, and a diff is where
- * new output gets read. An *orphan* is closable, and is closed below.
+ * The blind spot `toMatchFileSnapshot` leaves has two halves and only one is unclosable.
+ * A *missing* golden is written and passes, and no test can see that:
+ * vitest flushes the files after the run,
+ * so a check expecting them all fails on a cold regeneration.
+ * Reviewing the commit closes that half — a golden file is new output,
+ * and a diff is where new output gets read.
+ * An *orphan* is closable, and is closed below.
  */
 
 /**
  * The frozen corpus: fixtures, never a live file, for the reason `structure.md` states.
  *
- * The four reference texts, plus two under `harness/` — **outside the glob the README
- * documents**, which is `src/fixtures/*.md` and does not descend. Both are invented
- * apparatus: `short.md` for short adjacent sentences, `structure.md` for the furniture
- * prose alone has none of. Counted as evidence they would dilute the figure the README
- * publishes, which is about prose that was found rather than written for the test.
+ * The four reference texts, plus two under `harness/` —
+ * **outside the glob the README documents**, which is `src/fixtures/*.md` and does not descend.
+ * Both are invented apparatus: `short.md` for short adjacent sentences,
+ * `structure.md` for the furniture prose alone has none of.
+ * Counted as evidence they would dilute the figure the README publishes,
+ * which is about prose that was found rather than written for the test.
  *
- * `structure.md` was a frozen copy of that README for a week, and that was wrong twice
- * over: a golden over a copy of a live document drifts from it in silence, and the copy
- * cost 519 lines to carry what ninety say. Written on purpose, it also *keeps* the residue
- * the harness counts, where a copy would have taken those lines with it.
+ * `structure.md` was a frozen copy of that README for a week, and that was wrong twice over:
+ * a golden over a copy of a live document drifts from it in silence,
+ * and the copy cost 519 lines to carry what ninety say.
+ * Written on purpose, it also *keeps* the residue the harness counts,
+ * where a copy would have taken those lines with it.
  */
 const CORPUS = ['corpus.md', 'corpus.fr.md', 'ddfc.fr.md', 'licence.md', 'harness/short.md', 'harness/structure.md'];
 
 /**
- * The runs: both doctrines at the shipped ceiling and both at 60 columns, where the
- * boundary hunt is under pressure — at 60 the column chooses far more often than at 100.
+ * The runs: both doctrines at the shipped ceiling and both at 60 columns,
+ * where the boundary hunt is under pressure — at 60 the column chooses far more often than at 100.
  *
- * The packed run at 60 is the one `short.md` was added for, and it was left out until a
- * review asked why: over the four reference texts, packing at 60 changed nothing at all, so
- * six identical goldens. With a fixture of short adjacent sentences it changes 45 lines to
- * 41, and `wrap`'s bail-out under a narrow width — 98 columns under a width of 60, once —
+ * The packed run at 60 is the one `short.md` was added for,
+ * and it was left out until a review asked why: over the four reference texts,
+ * packing at 60 changed nothing at all, so six identical goldens.
+ * With a fixture of short adjacent sentences it changes 45 lines to 41,
+ * and `wrap`'s bail-out under a narrow width — 98 columns under a width of 60, once —
  * is a packed-at-60 phenomenon that nothing else here reaches.
  *
- * A run names its **doctrine** and `styles.ts` maps it, so the harness takes the
- * permission the way the bin does. Derived rather than written out because `key` is
- * load-bearing twice, as the snapshot path and the test name, and a key that drifts from
- * `${width}-${style}` is the one mistake with no alarm: `toMatchFileSnapshot` writes a
- * missing file and passes, so the drift would quietly orphan a golden and create another.
+ * A run names its **doctrine** and `styles.ts` maps it,
+ * so the harness takes the permission the way the bin does.
+ * Derived rather than written out because `key` is load-bearing twice,
+ * as the snapshot path and the test name,
+ * and a key that drifts from `${width}-${style}` is the one mistake with no alarm:
+ * `toMatchFileSnapshot` writes a missing file and passes,
+ * so the drift would quietly orphan a golden and create another.
  */
 const RUNS = [
   { width: 100, style: STYLES.SENTENCE_PER_LINE },
@@ -83,23 +92,25 @@ const RUNS = [
 }));
 
 /**
- * Prose lines the formatter left over the width — measured 2026-12-08, and the number this
- * corpus exists to drive down.
+ * Prose lines the formatter left over the width — measured 2026-12-08,
+ * and the number this corpus exists to drive down.
  *
- * **Two distinct lines, and both are a long `[text](url)`** — an atom on purpose, since a
- * destination carries no space to break at and a break in the text would not shorten it.
+ * **Two distinct lines, and both are a long `[text](url)`** — an atom on purpose,
+ * since a destination carries no space to break at and a break in the text would not shorten it.
  * That is the floor, and the corpus is on it.
  *
- * It was **six** until the emphasis narrowing landed, four of them an emphasis span
- * `mask` hid whole: `ddfc.fr.md`'s subtitle, which now breaks at every width where it
- * cannot fit, and three `structure.md` carries for the purpose, which break at 60 and
- * stay whole at 100 where they fit. Six golden files moved, 20 lines inserted against 10
- * removed — the whole blast radius of that change, which is the number this file exists
- * to produce.
+ * It was **six** until the emphasis narrowing landed,
+ * four of them an emphasis span `mask` hid whole: `ddfc.fr.md`'s subtitle,
+ * which now breaks at every width where it cannot fit,
+ * and three `structure.md` carries for the purpose,
+ * which break at 60 and stay whole at 100 where they fit.
+ * Six golden files moved, 20 lines inserted against 10 removed —
+ * the whole blast radius of that change, which is the number this file exists to produce.
  *
- * Only the runs that leave one are listed. Twenty of the twenty-four are clean. Four runs
- * for two lines, because the same link overruns under either doctrine: packing cannot
- * shorten a line, it only decides whether two sentences share one.
+ * Only the runs that leave one are listed.
+ * Twenty of the twenty-four are clean.
+ * Four runs for two lines, because the same link overruns under either doctrine:
+ * packing cannot shorten a line, it only decides whether two sentences share one.
  */
 const RESIDUE: Record<string, number> = {
   'structure.md.100-one-sentence-per-line': 1,
@@ -130,10 +141,11 @@ describe('the golden corpus', () => {
   }
 
   /**
-   * **Every golden on disk belongs to a run that still exists.** Stated in that direction
-   * and not its converse, which is what makes it survive a cold regeneration: with the
-   * directory empty or half-written, "nothing here is unexpected" holds vacuously, and the
-   * assertion only bites once a fixture is renamed or a run retired and the stale output
+   * **Every golden on disk belongs to a run that still exists.**
+   * Stated in that direction and not its converse,
+   * which is what makes it survive a cold regeneration:
+   * with the directory empty or half-written, "nothing here is unexpected" holds vacuously,
+   * and the assertion only bites once a fixture is renamed or a run retired and the stale output
    * lingers — passing for ever, since no test names it any more.
    */
   it('keeps no golden file an orphan', async () => {

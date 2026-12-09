@@ -1,18 +1,21 @@
 /**
  * **The two invariants, and then the geometry.**
  *
- * A Markdown reflow is checked against a render: change the bytes, render both, and any
- * difference condemns the edit. A comment has no render, so the checks here are the
- * substitute, and they are the reason to trust the thing at all — every other test in this
- * file is about where a line lands, which matters less than never corrupting a file.
+ * A Markdown reflow is checked against a render: change the bytes, render both,
+ * and any difference condemns the edit.
+ * A comment has no render, so the checks here are the substitute,
+ * and they are the reason to trust the thing at all —
+ * every other test in this file is about where a line lands,
+ * which matters less than never corrupting a file.
  *
- * The corpus is this package's own sources, which is the only corpus it can read without
- * reaching outside itself, and is real prose written before the tool existed.
+ * The corpus is this package's own sources,
+ * which is the only corpus it can read without reaching outside itself,
+ * and is real prose written before the tool existed.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type CommentRange, reflowComments, reflowDocblock, words } from './docblock.ts';
+import { type CommentRange, overLong, reflowComments, reflowDocblock, words } from './docblock.ts';
 
 const block = (...lines: string[]) => lines.join('\n');
 
@@ -54,6 +57,33 @@ describe('what a reflow may never do', () => {
       const twice = reflowComments(once, docblocksOf(once), { width: 60, spacing: false });
       expect(twice, name).toBe(once);
     }
+  });
+});
+
+describe('the residue it could not shorten', () => {
+  /**
+   * The counterpart of `sembr-format`'s `overLong`, and the reason it exists here too:
+   * a reflow that cannot bring a line under the width must *say so*.
+   * `wrap` emits a sentence unbroken when every candidate break is one a rule would flag,
+   * so a long line is a legitimate output —
+   * and an invisible one is how a pass gets called a success while it adds ten of them.
+   */
+  it('counts the comment lines past the ceiling, and nothing else', () => {
+    const source = [
+      'const before = 1; // a code line far longer than the ceiling given below, by a wide margin',
+      '/**',
+      ' * Courte.',
+      ' * Une ligne de prose bien plus longue que le plafond de quarante colonnes demandé ici.',
+      ' */',
+    ].join('\n');
+    const ranges = docblocksOf(source);
+    expect(overLong(source, ranges, 40)).toBe(1);
+    expect(overLong(source, ranges, 200)).toBe(0);
+  });
+
+  it('counts a line of the comment that opens or closes it, since those are lines too', () => {
+    const source = ['/** une ouverture bien plus longue que vingt colonnes */'].join('\n');
+    expect(overLong(source, docblocksOf(source), 20)).toBe(1);
   });
 });
 
@@ -127,10 +157,11 @@ describe('where the break lands', () => {
 /**
  * The ranges of this file's own test fixtures, found the crude way — on purpose.
  *
- * Every string here is a comment the test wrote itself, so where it starts is known and
- * nothing has to be lexed. The real question, which lexer finds a comment in a source file
- * without mistaking a regex or a template literal for one, is open and documented in the
- * README; a test that answered it here would be answering it twice.
+ * Every string here is a comment the test wrote itself,
+ * so where it starts is known and nothing has to be lexed.
+ * The real question, which lexer finds a comment in a source file without mistaking a regex or a
+ * template literal for one, is open and documented in the README;
+ * a test that answered it here would be answering it twice.
  */
 function docblocksOf(source: string): CommentRange[] {
   const ranges: CommentRange[] = [];

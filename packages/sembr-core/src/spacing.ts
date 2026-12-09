@@ -1,27 +1,28 @@
 /**
  * French typography's non-breaking spaces, and the one place that knows where they go.
  *
- * `SEMBR002` reports each ordinary space that should be one and offers a `fixInfo` per
- * occurrence; `sembr-format` applies the same substitution to a block it is about to
- * reflow. Two consumers, one rule: a document the formatter has written satisfies the
- * rule, so `lockstep` can assert every enforcing rule rather than switching this one off.
+ * `SEMBR002` reports each ordinary space that should be one and offers a `fixInfo` per occurrence;
+ * `sembr-format` applies the same substitution to a block it is about to reflow.
+ * Two consumers, one rule: a document the formatter has written satisfies the rule,
+ * so `lockstep` can assert every enforcing rule rather than switching this one off.
  *
- * **The substitution preserves the rendered output**, which is what lets a formatter whose
- * only MUST NOT is item 2 apply it: `render` collapses runs of `\s`, and `\s` matches
- * U+00A0 and U+202F as it matches a space, so both collapse to the same single space the
- * ordinary one did.
+ * **The substitution preserves the rendered output**,
+ * which is what lets a formatter whose only MUST NOT is item 2 apply it:
+ * `render` collapses runs of `\s`, and `\s` matches U+00A0 and U+202F as it matches a space,
+ * so both collapse to the same single space the ordinary one did.
  *
- * It also does the thing the character is for. `tokenize` splits a line on plain spaces,
- * so a mark glued to its word by a non-breaking space is one token and no width can strand
- * it at the head of a line.
+ * It also does the thing the character is for.
+ * `tokenize` splits a line on plain spaces,
+ * so a mark glued to its word by a non-breaking space is one token and no width can
+ * strand it at the head of a line.
  */
 
 /**
  * One space this typography forbids: where it is, what replaces it, and which mark asked.
  *
- * A lint rule reads all three — the offset becomes a fix's column, the character its
- * `insertText`, the mark its message — and `format` reads the first two. Named so the
- * two consumers cannot come to disagree about the shape they read.
+ * A lint rule reads all three — the offset becomes a fix's column,
+ * the character its `insertText`, the mark its message — and `format` reads the first two.
+ * Named so the two consumers cannot come to disagree about the shape they read.
  */
 export type SpacingEdit = { index: number; insert: string; mark: string };
 
@@ -31,8 +32,8 @@ export const THIN_NBSP = '\u202f';
 
 /**
  * The marks that want a non-breaking space before them, and the one that wants it after.
- * Stated once and interpolated, because every regex here has to agree about the set: a
- * mark added to one pattern and not another makes the two readings contradict each other.
+ * Stated once and interpolated, because every regex here has to agree about the set:
+ * a mark added to one pattern and not another makes the two readings contradict each other.
  */
 const MARKS = ';:!?%»';
 export const OPENER = '«';
@@ -48,10 +49,10 @@ const AFTER_OPENER = new RegExp(`${OPENER} `, 'g');
 /**
  * Every ordinary space in `text` that French typography forbids, left to right.
  *
- * The index is the offset of the space itself, so a caller replacing one character at that
- * offset — a `fixInfo`, a slice — gets the right result, and `mark` is the punctuation that
- * asked for it. Read on a masked line by both callers, so a colon inside a code span is
- * not typography.
+ * The index is the offset of the space itself,
+ * so a caller replacing one character at that offset — a `fixInfo`, a slice —
+ * gets the right result, and `mark` is the punctuation that asked for it.
+ * Read on a masked line by both callers, so a colon inside a code span is not typography.
  */
 export function spacingEdits(text: string): SpacingEdit[] {
   const edits: SpacingEdit[] = [];
@@ -80,10 +81,10 @@ export function spacingEdits(text: string): SpacingEdit[] {
 /**
  * `text` with every such space replaced, and `text` itself when there are none.
  *
- * `view` is required, and is what the marks are read from while `text` is written: a
- * caller that must not read inside a code span passes a length-preserving masking of
- * itself. Emphasis is **not**
- * such a span — a sentence can end inside one, and `SEMBR002` reports the space there —
+ * `view` is required, and is what the marks are read from while `text` is written:
+ * a caller that must not read inside a code span passes a length-preserving masking of itself.
+ * Emphasis is **not** such a span — a sentence can end inside one,
+ * and `SEMBR002` reports the space there —
  * so a caller masking emphasis would miss what the rule reports.
  */
 export function spaced(text: string, view: string): string {
