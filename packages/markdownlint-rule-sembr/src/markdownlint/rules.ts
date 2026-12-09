@@ -9,8 +9,16 @@
  * line ending on a function word, where no clause ends, so the column chose
  * that break.
  *
- * Plain `.mjs`: markdownlint loads the module directly, so a rule that needed a
- * build step would make linting depend on compiling.
+ * **What this file is, and what a consumer must be served, are not the same thing.**
+ * markdownlint loads a custom rule as a module, and loading *this* module works: a path
+ * outside `node_modules` has its types stripped by Node with no flag, which is how the
+ * repository lints itself with the rule it publishes.
+ *
+ * It does not follow that the TypeScript can be published as it stands, and the docblock
+ * here claimed it did. Node refuses to strip types for any file **under `node_modules`**
+ * — `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, by policy and not by version — so a
+ * consumer resolving `markdownlint-rule-sembr` to a `.ts` entry cannot import it at all.
+ * The published entry points have to be JavaScript, whatever this file is written in.
  */
 
 import {

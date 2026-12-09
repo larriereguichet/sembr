@@ -2,14 +2,16 @@
 
 Status: PROPOSED (2026-12-08)
 
-Related: [`src/spacing.mjs`](../../src/spacing.mjs),
-the rule table in [`README.md`](../../README.md).
+Related: [`packages/sembr-core/src/spacing.ts`](../../packages/sembr-core/src/spacing.ts),
+the rule table in
+[`packages/markdownlint-rule-sembr/README.md`](../../packages/markdownlint-rule-sembr/README.md).
 
 ## Context
 
 `SEMBR002` reports an ordinary space where French typography requires a non-breaking one.
-Extracting it into `src/spacing.mjs` so the formatter could apply the same substitution made a
-second rule look free: the same module already knew the six marks, so reporting the inverse —
+Extracting it into what is now `sembr-core`'s `spacing.ts`,
+so the formatter could apply the same substitution, made a second rule look free:
+the same module already knew the six marks, so reporting the inverse —
 a non-breaking space that **no** mark requires — was a dozen lines.
 It shipped as `SEMBR006`, with a fix, and the formatter applied it.
 
@@ -60,7 +62,7 @@ of 49 built-in markdownlint rules, nine numbers are retired rather than reused,
 because a rule that was published and removed must not come back meaning something else.
 
 The extraction that led here stays.
-`src/spacing.mjs` keeps one statement of the marks, `SEMBR002` builds its fix from it,
+`sembr-core`'s `spacing.ts` keeps one statement of the marks, `SEMBR002` builds its fix from it,
 and `sembr-format` applies the same substitution,
 which is what took `SEMBR002: false` out of the lockstep configuration.
 
@@ -75,8 +77,7 @@ which is what took `SEMBR002: false` out of the lockstep configuration.
   That is now a property worth stating rather than an accident.
 - The criterion generalises, which is the reason this is a record and not a changelog entry:
   **the formatter's business is breaks.**
-  A rule's repair joins its pass only when that repair does not depend on where the
-  lines fall.
+  A rule's repair joins its pass only when that repair does not depend on where the lines fall.
   `SEMBR002` is the only rule in the set that meets it.
   `SEMBR001` and `SEMBR004` are repaired by unwrapping rather than by a fix;
   `SEMBR003` is the formatter's purpose; `SEMBR005` is deliberately unrepairable.
