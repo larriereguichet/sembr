@@ -1,45 +1,38 @@
 # sembr
 
-Semantic line breaks: the practice, and the hosts that enforce it.
+Semantic line breaks: tools that check them and apply them.
 
-A line breaks where the meaning turns — after a sentence, after a clause —
-rather than where a column runs out.
+A line ends where the meaning turns: after a sentence, or after a clause in a long sentence.
+It does not end where a column runs out.
 [sembr.org](https://sembr.org) is the specification.
 
-This repository holds three packages, and the split is the point:
-deciding *where a line may break* has nothing to do with the notation the prose is written in,
-so it is one package and every notation is another.
+This repository holds three packages.
 
 | Package | What it is |
 | --- | --- |
-| [`@larriereguichet/sembr-core`](packages/sembr-core) | the geometry: sentences, clauses, columns, and no notation at all |
-| [`markdownlint-rule-sembr`](packages/markdownlint-rule-sembr) | the Markdown host: five markdownlint rules, `sembr-format`, `sembr-report` |
-| [`@larriereguichet/sembr-comments`](packages/sembr-comments) | code comments: the dialect, the reflow, and `sembr-comments-format` |
+| [`markdownlint-rule-sembr`](packages/markdownlint-rule-sembr) | for Markdown: five markdownlint rules, `sembr-format` and `sembr-report` |
+| [`@larriereguichet/sembr-comments`](packages/sembr-comments) | for code comments: `sembr-comments-format` |
+| [`@larriereguichet/sembr-core`](packages/sembr-core) | the engine both use: sentences, clauses and line width |
 
-Start at [`packages/markdownlint-rule-sembr`](packages/markdownlint-rule-sembr),
-which is the published package and carries the commands, the rules and the traps.
+Start with [`markdownlint-rule-sembr`](packages/markdownlint-rule-sembr).
+Its README has the commands, the rules and the traps.
 
-## The seam
+## How the packages fit
 
-A host supplies a `Dialect` — seven answers,
-listed in [`geometry.ts`](packages/sembr-core/src/geometry.ts) — and gets the wrapping for free.
-Markdown's answers know about blockquote markers and emphasis spans;
-a code comment's know about `*` continuation markers and `@param`.
-Neither is in the core.
+The core decides where a line may break.
+It knows no notation.
+Each of the other two packages gives it a `Dialect`: seven answers about its notation,
+listed in [`geometry.ts`](packages/sembr-core/src/geometry.ts).
+The Markdown dialect knows blockquote markers and emphasis spans.
+The comment dialect knows the `*` at the start of a docblock line, and `@param`.
 
-That claim is testable rather than asserted:
-[`sembr-comments`](packages/sembr-comments/src/dialect.test.ts)
-runs the core's own engine over a dialect that is not Markdown,
-and each of its tests fails when the dialect answer it pins is wrong.
-
-## The gauges
+## Work on it
 
 ```sh
 pnpm install
 pnpm test   # vitest, every package
-pnpm lint   # tsc, then biome, then markdownlint over this repository's own Markdown
+pnpm lint   # tsc, then biome, then markdownlint over the Markdown of this repository
 ```
 
-The Markdown host's own output is frozen as 24 golden files —
-six fixtures by two doctrines at two widths —
-so a change that moves a single byte of formatter output says so.
+The output of `sembr-format` is pinned by 24 golden files: six fixtures, two styles, two widths.
+A change that moves one byte of that output fails a test.

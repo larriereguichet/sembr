@@ -1,51 +1,45 @@
 # @larriereguichet/sembr-core
 
-Semantic line breaks, as geometry: where a line may break, in no particular notation.
+The engine of semantic line breaks: it decides where a line of prose may break.
 
-This package knows sentences, clauses and columns.
-It does not know Markdown, or TypeScript comments, or anything else that carries prose —
-every notation-specific answer arrives as a `Dialect`,
-which is the whole of its API surface besides the wrapping itself.
+It knows sentences, clauses and line width.
+It knows no notation: not Markdown, not code comments.
+A host package describes its notation in a `Dialect`, and the engine does the wrapping.
 
-It exists because that distinction is real.
-Deciding to break after `MERCHANTABILITY,` rather than after `PURPOSE AND`,
-refusing a line that would open on a `»`, repairing a stranded tail,
-keeping a packed group inside the ceiling: none of it changes when the notation does.
-What changes is six or seven answers, and they belong to the host.
+Two hosts use it: [`markdownlint-rule-sembr`](../markdownlint-rule-sembr)
+for Markdown and [`@larriereguichet/sembr-comments`](../sembr-comments) for code comments.
+Install one of those unless you are writing a host of your own.
 
-## The four modules
+## Modules
 
-| Subpath | What it answers |
+| Subpath | What it holds |
 | --- | --- |
-| `./geometry` | where a line may break: `engine`, the `Dialect` contract, `Settings`, `overLong` |
-| `./sentences` | where a sentence ends and where a clause turns, abbreviations included |
-| `./spacing` | French typography: the non-breaking spaces a mark takes, and the view that reading needs |
-| `./styles` | the two doctrines — one sentence per line, or breaks only where one is needed |
+| `./geometry` | `engine`, the `Dialect` contract, `Settings` and `settle` |
+| `./sentences` | where a sentence ends and where a clause ends, abbreviations included |
+| `./spacing` | French typography: the non-breaking space each mark takes |
+| `./styles` | the two styles: a break after every sentence, or a break only where one is needed |
 
-There is no barrel and no default export.
-Each import names the layer it reaches for,
-which is also how a reader sees that nothing here depends on anything above it.
+The package has no root export.
+Import each module by its subpath.
 
-## Writing a dialect
+## Write a dialect
 
-`engine(dialect, settings)` returns the wrapping and the packing,
-bound to one notation and one document's settings.
-The seven answers a `Dialect` owes are documented one by one in
-[`src/geometry.ts`](src/geometry.ts); five of them the engine calls itself,
-and two are for the host's own driver.
+```ts
+import { engine, settle } from '@larriereguichet/sembr-core/geometry';
 
-A worked example that is not Markdown lives in `@larriereguichet/sembr-comments`,
-whose dialect is about ninety lines and whose tests run this package's engine over it.
+const { lines } = engine(dialect, settle({ width: 100 }));
+const wrapped = lines(text, firstPrefix, continuationPrefix);
+```
+
+A `Dialect` has seven members.
+[`src/geometry.ts`](src/geometry.ts) documents each one.
+The dialect of `@larriereguichet/sembr-comments` is a short, complete example.
 
 ## Status
 
-`0.1.0`, extracted from `markdownlint-rule-sembr@0.4.0`, where it had been the `prose/` layer.
-It is a package rather than something inlined because nothing here bundles:
-the host resolves it by name at run time, so it has to exist on the registry.
+`0.1.0`.
+The code comes from `markdownlint-rule-sembr@0.4.0`.
 
-**What is published is JavaScript.**
-Node refuses to strip types for any file under `node_modules` — by policy, not by version —
-so `prepack` compiles `src/` to `dist/` with `tsc`,
-and the published entry points name that output, types beside it.
-Inside the workspace the entry points are the TypeScript itself,
-so the tests and the lint read the sources rather than a build.
+The published package is JavaScript with type declarations, compiled by `tsc` at `prepack`.
+Node does not strip types from a file under `node_modules`, so the TypeScript sources cannot ship.
+Inside this workspace, the entry points are the TypeScript sources.

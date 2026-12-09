@@ -9,22 +9,22 @@ the rule table in
 ## Context
 
 `SEMBR002` reports an ordinary space where French typography requires a non-breaking one.
-Extracting it into what is now `sembr-core`'s `spacing.ts`,
-so the formatter could apply the same substitution, made a second rule look free:
-the same module already knew the six marks, so reporting the inverse —
-a non-breaking space that **no** mark requires — was a dozen lines.
-It shipped as `SEMBR006`, with a fix, and the formatter applied it.
+Its list of marks lives in `spacing.ts`, in `sembr-core`, so that the formatter can use it too.
 
-**The insight that settles this is an asymmetry between the two readings.**
-`missingSpaces` only has to be **sound**: every space it flags is genuinely wrong,
-and a position it omits costs nothing.
-Its complement has to be **complete**: every position it omits must be genuinely wrong.
-The original reading was correct *because* it was partial,
-and taking its complement turned an under-approximation into an over-approximation.
+With that list in hand, the inverse rule took a dozen lines:
+report a non-breaking space that no mark requires.
+It shipped as `SEMBR006`, with a fix, and the formatter applied the fix.
 
-French typography requires a non-breaking space in positions this package has no model of.
-Measured on the implementation as shipped, with `sembr-format` at a ceiling of 100 —
-five constructed cases, five rewritten, and the rendered output identical in all five:
+The two rules do not ask the same thing of the list.
+
+- `SEMBR002` needs the list to be *sound*: every space it flags is wrong.
+  A mark missing from the list costs nothing.
+- `SEMBR006` needs the list to be *complete*: every space it does not know must be wrong.
+  A mark missing from the list becomes a false report, and the fix removes a correct space.
+
+French typography requires a non-breaking space in places this package does not model.
+Five such cases were run through `sembr-format` at a ceiling of 100. All five were rewritten,
+and the rendered output was identical each time:
 
 | source | after the reflow |
 | --- | --- |
@@ -34,75 +34,57 @@ five constructed cases, five rewritten, and the rendered output identical in all
 | `n° 5` with U+00A0 | `n° 5` |
 | `dit — et c'est net` with U+00A0 | `dit — et c'est net` |
 
-U+202F as the group separator is the French standard;
-a non-breaking space before a unit symbol and after `M.` or `n°` are textbook cases.
-Enumerating them is a heuristic with an endless tail,
-which is the thing the README already declines to attempt for where a break falls.
+U+202F is the standard French group separator.
+A non-breaking space before a unit symbol, after `M.` and after `n°` is a textbook case.
+The list of such cases has no end.
 
-Two aggravating facts, both measured:
+Two facts make it worse.
 
-- **The render check cannot see it.** `render` collapses runs of `\s`,
-  and `\s` matches U+00A0 and U+202F as it matches a space —
-  the same property that licensed the formatter to apply `SEMBR002`'s substitution at all.
-  So the one MUST NOT this package enforces on itself, item 2 of the specification, is silent here.
-- **The author's own corpus proves nothing either way.** 42 documents,
-  zero non-breaking spaces of any kind.
-  The rule's justification was that the package is published and the author's
-  exposure is not the readers'.
-  That argument holds for not demanding a number;
-  it does not license a predicate whose completeness cannot be shown.
+- The render check cannot see the damage.
+  `render` collapses runs of `\s`, and `\s` matches U+00A0 and U+202F as it matches a space.
+  So the check that enforces item 2 of the specification reports nothing here.
+- The corpus of the author proves nothing.
+  Its 42 documents hold no non-breaking space of any kind.
 
 ## Decision
 
-**No rule in this package reports the set-complement of a reading built to be sound.**
+No rule in this package reports the complement of a reading that was built to be sound.
 
-`SEMBR006` is withdrawn, and **its number is retired**: the next rule is `SEMBR007`.
-That follows the authority this package takes its conventions from —
-of 49 built-in markdownlint rules, nine numbers are retired rather than reused,
-because a rule that was published and removed must not come back meaning something else.
+`SEMBR006` is withdrawn and its number is retired.
+The next rule is `SEMBR007`.
+markdownlint does the same: nine of its 49 built-in numbers are retired, not reused.
+A number that was published must not come back with another meaning.
 
-The extraction that led here stays.
-`sembr-core`'s `spacing.ts` keeps one statement of the marks, `SEMBR002` builds its fix from it,
-and `sembr-format` applies the same substitution,
-which is what took `SEMBR002: false` out of the lockstep configuration.
+The shared module stays.
+`spacing.ts` holds the one list of marks, `SEMBR002` builds its fix from it,
+and `sembr-format` applies the same substitution.
 
 ## Consequences
 
-- A non-breaking space pasted out of a word processor or a web page goes
-  **unreported** by this package.
-  A reader who wants to find them has `grep -P '\xa0|\x{202f}'`,
-  which is the honest tool for a defect nobody can characterise.
-- The formatter stays **additive** on typography:
-  it inserts the spaces a mark requires and removes nothing.
-  That is now a property worth stating rather than an accident.
-- The criterion generalises, which is the reason this is a record and not a changelog entry:
-  **the formatter's business is breaks.**
-  A rule's repair joins its pass only when that repair does not depend on where the lines fall.
-  `SEMBR002` is the only rule in the set that meets it.
-  `SEMBR001` and `SEMBR004` are repaired by unwrapping rather than by a fix;
-  `SEMBR003` is the formatter's purpose; `SEMBR005` is deliberately unrepairable.
-- The cost is paid once more in review:
-  a future reading of this module will look like a free rule again,
-  because the marks are right there.
+- This package does not report a non-breaking space pasted from a word processor or a web page.
+  To find them, use `grep -P '\xa0|\x{202f}'`.
+- On typography, the formatter only adds: it inserts the spaces a mark requires and removes none.
+- The criterion extends to every rule.
+  The formatter applies the repair of a rule only when that repair does not
+  depend on where the lines fall.
+  `SEMBR002` is the only rule that qualifies.
+  Unwrapping repairs `SEMBR001` and `SEMBR004`, the reflow is `SEMBR003`,
+  and `SEMBR005` has no repair.
+- The inverse rule will look free again to the next reader of `spacing.ts`.
+  This record is the answer.
 
 ## Rejected alternatives
 
-- **Keep the rule, drop the fix and the formatter pass — report only.**
-  It would still report `1 000 000` as a violation.
-  A false positive in a linter a repository runs in CI costs more than the rule returns,
-  and the usual answer, turning it off,
-  leaves the configuration carrying a line about a rule nobody wanted.
-- **Narrow the predicate to a provable subset** — a non-breaking space with no mark,
-  digit, abbreviation or `°` on either side.
-  Each exception is a guess about a language, the list has no end,
-  and the failure mode of the guesses is the destructive one.
-  A rule whose correctness rests on an exception list is below the bar the rest of the rules meet.
-- **Keep the rule and leave the formatter out of it.**
-  It halves the damage and keeps the false positives,
-  and it breaks the property the extraction bought:
-  that a document the formatter has written satisfies the rules the package ships.
-- **Teach the formatter French typography properly** — units, numerals, civilities, dashes —
-  so the complement becomes sound.
-  That is a typography engine, not a line-break tool,
-  and it is the opposite of the package's stated scope:
-  what a machine can decide *around* the break.
+- Keep the rule as a report, with no fix and no formatter pass.
+  It still reports `1 000 000`.
+  A false positive in CI costs more than the rule gives,
+  and turning the rule off leaves a line of configuration about a rule nobody wanted.
+- Narrow the rule to a non-breaking space with no mark, digit, abbreviation or `°` beside it.
+  Each exception is a guess about a language, and the list has no end.
+  When a guess is wrong, the fix destroys a correct space.
+- Keep the rule and leave the formatter out.
+  The false positives remain.
+  And a document written by the formatter no longer satisfies every rule the package ships.
+- Teach the formatter French typography: units, numerals, civilities and dashes.
+  That is a typography engine.
+  The scope of this package is what a machine can decide around a break.

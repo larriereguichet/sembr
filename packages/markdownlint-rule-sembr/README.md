@@ -1,11 +1,12 @@
 # markdownlint-rule-sembr
 
 Five [markdownlint](https://github.com/DavidAnson/markdownlint)
-rules in support of [semantic line breaks](https://sembr.org):
-breaking a line at a boundary of meaning rather than at a fixed column.
+rules for [semantic line breaks](https://sembr.org), and two commands.
 
-Where that boundary falls is a question of meaning, and no rule answers it.
-These check what a machine can decide around the break.
+A semantic line break ends a line where the meaning turns, not at a fixed column.
+No rule can decide where the meaning turns.
+These rules check what a machine can decide around a break.
+`sembr-format` reflows a document, and `sembr-report` counts what the rules would say.
 
 | Rule | Alias | Fixable |
 | --- | --- | --- |
@@ -21,12 +22,8 @@ These check what a machine can decide around the break.
 npm install --save-dev markdownlint-rule-sembr
 ```
 
-Node 22 or later, which is what `markdownlint-rule-helpers` requires.
-The package ships compiled JavaScript with its types beside it —
-`prepack` runs `tsc` over the TypeScript sources —
-so a consumer needs no newer Node than that, and no build of its own.
-`engines` states 22.18 because working *on* this repository runs those sources directly,
-and that is the version from which Node strips types with no flag.
+It needs Node 22 or later.
+The package ships compiled JavaScript with its types, so you need no build step.
 
 In `.markdownlint-cli2.jsonc`:
 
@@ -34,18 +31,15 @@ In `.markdownlint-cli2.jsonc`:
 {
   "customRules": ["markdownlint-rule-sembr"],
   "config": {
-    // One sentence per line is a target more often than a starting point: on an
-    // existing repository it reports every wrapped paragraph at once. Turn it on
-    // when the reflow is done; `sembr-report` gives the figure meanwhile.
+    // On an existing repository this rule reports every wrapped paragraph.
+    // Turn it on once the documents are reflowed. Until then, `sembr-report` gives the count.
     "SEMBR003": false
   }
 }
 ```
 
-**The rules are opt-out, not opt-in.** Loading `customRules` enables all five,
-as it does for any markdownlint rule: with `"default": true`,
-or with no `config` at all, they are on.
-Name the ones you do not want.
+Loading `customRules` turns on all five rules, as markdownlint does for any rule.
+Set a rule to `false` to turn it off.
 
 ## Rules
 
@@ -55,9 +49,8 @@ Tags: `whitespace`, `sembr`
 
 Aliases: `sembr-orphan-punctuation`
 
-A line opening on `:` `;` `!` `?` `»` `,` or `)` is a break made one character too early.
-The punctuation closes what the previous line said,
-and reading it alone at the start of a line costs the reader a beat.
+A line must not start with `:` `;` `!` `?` `»` `,` or `)`.
+That punctuation closes the previous line and belongs at its end.
 
 ```markdown
 <!-- Triggers -->
@@ -77,16 +70,14 @@ Aliases: `sembr-non-breaking-space`
 
 Fixable: violations can be fixed by tooling
 
-French puts a space before `;` `:` `!` `?` `%` and inside `«` `»`, and that space must not break.
-Written as an ordinary space, a renderer is free to end the line there and leave the punctuation
-stranded at the start of the next one.
+French puts a space before `;` `:` `!` `?` `%` and inside `«` `»`.
+That space must be non-breaking.
+With an ordinary space, a renderer may end the line there and start the next one on the punctuation.
 
-One rule serves both languages:
-an ordinary space in front of that punctuation is a mistake in French and
-does not occur in English at all.
+The rule needs no language setting: English does not put a space there at all.
 
-The fix inserts the right character — U+00A0 before `:` and inside the quotation marks,
-U+202F (thin) before `;` `!` `?` `%`.
+The fix inserts U+00A0 before `:` and inside the quotation marks,
+and U+202F (thin) before `;` `!` `?` `%`.
 
 ```markdown
 <!-- Triggers -->
@@ -98,8 +89,8 @@ Deux règles : une ; et une autre !
 
 > [!NOTE]
 > Those characters are invisible in a source file.
-> Some teams would rather keep ordinary spaces in Markdown and apply French spacing when rendering;
-> this rule is off in such a repository, which is what `"SEMBR002": false` is for.
+> If you prefer ordinary spaces in the source and apply French spacing when rendering,
+> turn the rule off with `"SEMBR002": false`.
 
 ### `SEMBR003` - Semantic line break style
 
@@ -109,56 +100,46 @@ Aliases: `sembr-break-style`, `sembr-one-sentence-per-line`
 
 Parameters:
 
-- `style`: which break doctrine to enforce (`string`, default `one-sentence-per-line`)
-- `abbreviations`: full stops that do not end a sentence (`string[]`, default `[]`),
-  read by `sembr-format` from this same key
+- `style`: the break style to enforce (`string`, default `one-sentence-per-line`)
+- `abbreviations`: full stops that do not end a sentence (`string[]`, default `[]`)
 
 Fixable: violations can be fixed by tooling
 
-Two doctrines, one rule with a `style`,
-which is markdownlint's own answer to a subject with more than one convention —
-`MD003 heading-style`, `MD004 ul-style`, `MD048 code-fence-style`.
-The second alias is the rule's old name,
-kept so a configuration written against an earlier version still resolves,
-the way `MD025` carries both `single-title` and `single-h1`.
-
-| `style` | |
+| `style` | What it asks |
 | --- | --- |
-| `one-sentence-per-line` | The specification: a sentence ends, the next one starts a line. The default |
-| `semantic-breaks-only` | The weaker reading: the column decides *whether* to break, the meaning decides *where*, so two whole sentences may share a line if they fit. A deliberate deviation from item 4 |
+| `one-sentence-per-line` | A new sentence starts a new line. This is item 4 of the specification, and the default |
+| `semantic-breaks-only` | Two sentences may share a line when they fit. A break, when one is needed, falls at a boundary of meaning. This deviates from item 4 on purpose |
 
-Under `semantic-breaks-only` this rule **stands aside** rather than checking.
-Judging whether a break had something better to take needs the column,
-and a rule sees only its own configuration entry — it cannot read `MD013.line_length`.
-`sembr-format` can, and does, so there the formatter is the enforcement.
-The cost is that nothing lints your breaks under that doctrine:
-a hand-edited document drifts until someone reruns the formatter.
-A `line_length` on this rule is a request for the gate as well, which is not written,
-and is refused rather than passing silently.
+`sembr-one-sentence-per-line` is the old name of the rule.
+It still works.
 
-An unknown `style` is reported rather than read as the default,
-and `sembr-format` refuses the file rather than writing it,
-because it decides how a whole tree gets written: `semantic-break-only`, one letter off,
-used to reflow everything one sentence per line and exit 0.
+With the default style, the rule reports a sentence that starts in the middle of a line.
+The fix breaks the line there and repeats the prefix of the block: a blockquote marker,
+or the indentation of a list item.
+Headings are not checked.
 
-`SEMBR003: false` is refused the same way, having asked for no doctrine at all,
-and so is a configuration the reader cannot parse —
-there is no default to fall back to that the file did not decline.
-A typed `--style` passes the first, and `--ceiling` with `--style` the second:
-between them they are everything a configuration settles that has no safe default.
+Sentence ends come from [sentence-splitter](https://github.com/textlint-rule/sentence-splitter),
+which knows abbreviations, decimals and quotation marks.
+Its abbreviation list is English.
+This package adds a French one: `p.`, `ex.`, `cf.`, `réf.`, `env.`, `M.`, `Mme`, `éd.`.
+`abbreviations` adds to both lists.
+`sembr-format` reads the same key.
 
-The default enforces the one **MUST** of the specification about where a break falls.
-Sentence boundaries come from
-[sentence-splitter](https://github.com/textlint-rule/sentence-splitter),
-which already knows about abbreviations, decimals and quotation marks.
-Its list is English, so this package adds a French one — `p.`, `ex.`, `cf.`, `réf.`, `env.`,
-`M.`, `Mme`, `éd.` — and `abbreviations` adds to both rather than replacing them.
-`sembr-format` reads that key out of your configuration as well,
-because a list only this rule could see bought a break the reflow made and the rule
-then had nothing to say about.
+With `semantic-breaks-only`, the rule checks nothing.
+It would need the line length, and a markdownlint rule sees only its own configuration:
+it cannot read `MD013.line_length`.
+`sembr-format` can, so the formatter applies that style and nothing lints it.
+A document edited by hand drifts until you run the formatter again.
 
-The fix repeats whatever prefix keeps the line in its block — a blockquote marker,
-the indentation of a list item.
+Three configurations are refused, with an error and no fallback to the default:
+
+- an unknown `style`, such as `semantic-break-only` with a letter missing;
+- a `line_length` on this rule, which it cannot honour;
+- for `sembr-format` only, `"SEMBR003": false` or a configuration file it cannot parse.
+
+`sembr-format` writes a whole tree in one style, so it does not guess one.
+Pass `--style` to run it without a readable `SEMBR003` entry,
+and `--ceiling` as well when the configuration file cannot be parsed.
 
 ```markdown
 <!-- Triggers -->
@@ -169,17 +150,14 @@ La première.
 La seconde.
 ```
 
-Headings are left alone: a heading is one unit whatever punctuation it carries.
-
 ### `SEMBR004` - A code span is split across lines
 
 Tags: `code`, `sembr`
 
 Aliases: `sembr-split-inline-span`
 
-A code span broken in two still renders, so nothing looks wrong —
-but the identifier inside it can no longer be found by a search,
-which is what people actually do with code in prose.
+A code span broken across two lines still renders correctly.
+But a search for the identifier no longer finds it in the source.
 
 ````markdown
 <!-- Triggers -->
@@ -201,34 +179,30 @@ Parameters:
 - `function_words`: words a clause never ends on,
   added to the built-in English and French list (`string[]`, default `[]`)
 
-Fixable: no — moving a break is reflowing, which is a formatter's job
+Fixable: no.
+Moving a break is a reflow; use `sembr-format`.
 
-The half `SEMBR003` cannot see.
-That rule reads where a sentence *starts*, so a line ending mid-clause is invisible to it,
-and the two are different quantities:
-a document wrapped at a column ends its lines on function words,
-one not wrapped at all ends its sentences mid-line.
-`sembr-report` gives both counts for your own documents.
+A clause does not end on an article, a preposition, a conjunction or a pronoun.
+A line that ends on one was broken by the column, in the middle of a clause.
 
-A clause never closes on an article, a preposition, a conjunction or a pronoun,
-so a line that ends on one broke where the column chose and not the meaning.
-Punctuation after the word makes it a boundary, and the exemption applies there.
-It applies to a paragraph's last line too, which ends because the paragraph does,
-and to a line ending in a hard break, which is the author's break and not the column's.
+The rule does not report:
 
-**It carries `sembr-measure`, not `sembr`, and that is deliberate.**
-`sembr` is the switch for the rules that *enforce* the practice; this one measures,
-and it cannot be a gate: `sembr-format`'s last resort emits a column-chosen break on purpose when a
-sentence holds no internal punctuation and the ceiling is in the way,
-which item 6 of the specification permits.
-A repository that turned this on as an error would be fighting its own `--fix`.
-`sembr-report` counts by rule name rather than by tag,
-so it sees this either way — which is what it is for.
+- a function word followed by punctuation, which is a boundary;
+- the last line of a paragraph;
+- a line that ends with a hard break.
 
-One wart, named rather than hidden: markdownlint has no report-only rule,
-so `"default": true` turns this one on like any other.
-Switch it off there and read it through `sembr-report` instead.
-This repository's own configuration does exactly that.
+`SEMBR003` does not see these lines: it reads where a sentence starts, not where a line ends.
+
+> [!WARNING]
+> This rule measures.
+> Do not use it as a gate.
+> When a long sentence has no internal punctuation,
+> `sembr-format` has to break it at the column, which item 6 of the specification permits.
+> The rule would then report the output of the formatter.
+
+For that reason its tag is `sembr-measure`, not `sembr`.
+markdownlint has no report-only rule, so `"default": true` still turns it on.
+Set `"SEMBR005": false` and read the count with `sembr-report`, which ignores that setting.
 
 ```markdown
 <!-- Triggers -->
@@ -242,44 +216,42 @@ ailleurs.
 
 ## Reflowing a document
 
-A lint rule can only edit the line it reports on,
-so `--fix` breaks after a sentence and leaves the rest of the old wrapping where it was —
-one sentence per line, and a staircase of short lines after it.
-Reflowing means unwrapping the block first, which is a formatter's job.
+`markdownlint --fix` edits only the line a rule reports.
+It breaks after a sentence and leaves the old wrapping after it, as a staircase of short lines.
+`sembr-format` rewrites the whole block.
 
 ```sh
 npx sembr-format doc/*.md
 ```
 
-It exits 0 when every file was processed, and 1 when at least one was skipped: unreadable,
-under a configuration it refuses, or left untouched because the reflow would change the render.
-It exits 2 on a bad option or on no file at all, before it reads anything.
+| Exit code | Meaning |
+| --- | --- |
+| 0 | every file was processed |
+| 1 | at least one file was skipped: unreadable, under a refused configuration, or its render would change |
+| 2 | a bad option, or no file given; nothing was read |
 
-It joins each prose block, splits it into sentences,
-and wraps each one at the latest boundary of meaning that fits —
-a clause end within reach, plain filling otherwise.
-Headings, tables, code blocks and link definitions are copied through untouched.
+For each block of prose, it joins the lines, splits the text into sentences, and wraps each one.
+A line breaks at the last boundary of meaning that fits: a sentence end, then a clause end.
+When a line holds no boundary, it is filled to the width.
+Headings, tables, code blocks and link definitions are copied as they are.
 
-A code span, a link and an image are atoms: a break never falls inside one.
-An emphasis span is an atom too, **unless it is wider than the line** —
-then the break falls at one of its internal spaces, never against a delimiter,
-and the span renders as it did.
+It never writes a file whose rendered HTML would change.
+It renders the document before and after, compares the two, and skips the file if they differ.
 
-Under the conformant doctrine a sentence ending inside such a span keeps it whole:
-a break there would leave the delimiter unclosed on the line,
-and `SEMBR003` would report the boundary it re-exposes.
-Under `semantic-breaks-only` that rule stands aside, so the span is broken —
-the render still holds, and the rules still accept the result.
+A break never falls inside a code span, a link or an image.
+It falls inside an emphasis span only when the span is wider than the line.
+The break is then at a space inside the span, and never next to a delimiter.
 
-It also inserts the non-breaking spaces `SEMBR002` reports, from that rule's own module,
-which is one pass rather than two on French prose —
-and the character is what then stops a line breaking before the mark.
-A repository that would rather keep ordinary spaces says so where it says everything else,
-`"SEMBR002": false`, and the formatter reads it there.
+With the default style, an emphasis span that holds a sentence end is not broken there.
+The break would leave the delimiter unclosed on its line, and `SEMBR003` would report it.
+With `semantic-breaks-only`, the span is broken like any other.
 
-Here is the whole claim, on a document every repository holds.
-MIT's warranty disclaimer ships hard-wrapped at about 78 columns,
-three sentences over six lines, not one of them ending where the text turns:
+The formatter also inserts the non-breaking spaces that `SEMBR002` asks for.
+It does not when the configuration says `"SEMBR002": false`.
+
+An example.
+The warranty disclaimer of the MIT licence ships wrapped at about 78 columns.
+No line ends where the text turns:
 
 ```text
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
@@ -291,7 +263,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-And at a ceiling of 100, every line ending on the clause it closes:
+Reflowed at a ceiling of 100, every line ends with a clause:
 
 ```text
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
@@ -302,129 +274,81 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### The column
+### Options
 
-| option | default | what it is |
+| Option | Default | What it sets |
 | --- | --- | --- |
-| `--ceiling` | 100 | the column limit: the default width, and what the report counts against |
+| `--ceiling` | 100 | the column limit, and what the report counts against |
 | `--width` | the ceiling | the column a line aims at, for a document that wants shorter lines |
-| `--min-line` | 30 | the shortest a wrapped line may be, at either end |
-| `--style` | `SEMBR003`'s own | the break doctrine: `one-sentence-per-line` or `semantic-breaks-only` |
+| `--min-line` | 30 | the shortest line a column-chosen break may leave, before or after it |
+| `--style` | the `style` of `SEMBR003` | `one-sentence-per-line` or `semantic-breaks-only` |
 
-**The ceiling is read from your `markdownlint` configuration** when you pass no flag —
-an explicit `MD013.line_length`, in the file `markdownlint` itself reads.
-A repository that stated 120 there and 120 on this command line would hold one fact in two places,
-and the two drift the first time either moves.
+`--min-line` does not apply to a break at a boundary of meaning.
+A clause that ends after six columns keeps its own line.
 
-The candidates are `markdownlint-cli2`'s own list in its own order,
-and the reading is `markdownlint`'s own `readConfig` with cli2's parsers,
-so every form it accepts is accepted here — JSONC, YAML, JSON, `.cjs`, `.mjs` —
-and a top-level `extends` chain resolves.
-A plain `.markdownlint.*` file wins over a `.markdownlint-cli2.*` one,
-which is cli2's own precedence and not the order it searches in: it finds the cli2 file first,
-then settles the rules with `markdownlintConfig || markdownlintOptions?.config`.
-The search climbs from **each file's own directory**,
-because `markdownlint-cli2` settles the configuration per directory too:
-`sembr-format docs/adr/*.md` run from the repository root honours a `docs/adr/.markdownlint.json`,
-or the formatter would write a column `MD013` rejects.
-It stops at the repository root, the first ancestor holding a `.git`,
-and does not climb at all where there is none: unbounded,
-a `.markdownlint.json` in a home directory could decide the column a checkout is reflowed to.
+### Where the ceiling comes from
 
-Only an explicit length counts: a configuration silent about `MD013`,
-or setting it to `true` or `false`, has said nothing about the column,
-and reading `markdownlint`'s built-in 80 out of that silence would reflow a
-tree to a width nobody asked for.
+Without `--ceiling`, the ceiling is the `MD013.line_length` of your markdownlint configuration.
+State it there once.
 
-The width is the ceiling itself and not the ceiling discounted by some margin,
-because the hunt for a boundary runs *backwards* from the width.
-Discounting would leave that margin of the limit permanently unused —
-a break every `width` characters where the limit allowed more.
+- Only an explicit length counts.
+  When `MD013` is absent, `true` or `false`, the ceiling is the default of 100,
+  not the 80 that markdownlint has built in.
+- Every format `markdownlint-cli2` accepts is read: JSONC, YAML, JSON, `.cjs` and `.mjs`.
+  A top-level `extends` chain is followed.
+- A plain `.markdownlint.*` file wins over a `.markdownlint-cli2.*` file,
+  as it does in `markdownlint-cli2`.
+- The search starts in the directory of each file and climbs.
+  So `sembr-format docs/adr/*.md`, run from the root, honours `docs/adr/.markdownlint.json`.
+- The search stops at the repository root, the first ancestor that holds a `.git`.
+  Outside a repository it does not climb at all.
+  A `.markdownlint.json` in your home directory never decides the width of a checkout.
 
-`--min-line` is one number forbidding one thing at both ends of a line:
-the earliest a break may fall, so an early clause boundary cannot leave an orphan head,
-and the shortest remainder the stranded-tail repair will accept.
-There was a third option, a lookback bounding how far the hunt could run back,
-and it was set too tight: widening it moved more breaks onto a clause boundary,
-cost a few lines over the limit, and left no new orphans.
-The point where the gain stops is the point where the hunt's floor equals `--min-line`,
-which is why there is no third number.
+### Where the style comes from
 
-### The break doctrine
-
-`sembr-format` obeys `SEMBR003`'s own `style`, read from the same configuration as the column,
-so the formatter and the linter cannot drift into different doctrines.
-It reads that rule's `abbreviations` from there too,
-for the same reason and with no flag to override it:
-where a sentence ends is a property of the document's language, not of one invocation.
+`sembr-format` reads the `style` and the `abbreviations` of `SEMBR003` from the same configuration.
+The formatter and the rule then always agree.
+`--style` overrides the style for one run.
+No flag overrides the abbreviations.
 
 ```jsonc
 "MD013": { "line_length": 120 },
 "SEMBR003": { "style": "semantic-breaks-only", "abbreviations": ["fig.", "tab."] }
 ```
 
-Under the default the formatter breaks after every sentence, which is the specification.
-Under `semantic-breaks-only` it packs consecutive sentences while they fit the width,
-so a break between two of them happens only when one is needed.
-`--style` overrides the configuration for one run.
-
-Packing greedily is why no ranking of boundaries is needed:
-a group either fits and is emitted whole,
-or holds one sentence that overruns and is then broken at a clause,
-so every break between groups falls at a sentence end by construction.
-
-A candidate is measured against the line the group will **end** on,
-not against the whole group — otherwise a group that once overran could take no further sentence,
-however much room its last line had.
+With the default style, the formatter breaks after every sentence.
+With `semantic-breaks-only`, it keeps consecutive sentences on one line while they fit the width.
+A sentence too long for the line is broken at a clause.
 
 ### No stranded tails
 
-Filling to the width and stopping leaves the end of an overrunning sentence alone on the next line,
-which is the very break SemBr objects to, made by the formatter meant to end it.
-So the last two lines are re-cut, in three preferences:
+A sentence filled to the width can leave its last few words alone on the next line.
+The formatter re-cuts the last two lines to avoid that.
+It tries, in order:
 
-1. **a clause boundary**, including one the forward pass had already gone past;
-2. **failing that, the two lines joined**, while that stays inside the ceiling;
-3. **failing both, a plain fill** that leaves neither end short.
+1. a clause boundary, even one the first pass went past;
+2. the two lines joined, when the result stays within the ceiling;
+3. a plain fill that leaves both lines at least `--min-line` columns long.
 
-The third is a break chosen by the column, and the instinct is that the spec forbids one.
-It does not: item 6 permits a break "in order to clarify grammatical structure or satisfy line
-length constraints", and its only MUST NOT here is item 2, the rendered output.
-Preferring a boundary is this tool's bias rather than a conformance rule —
-and the stranded tail the fill replaces is a column-chosen break too,
-being the remainder of the forward fill.
-With no boundary to be had and the ceiling in the way, both options are the column's,
-and the one without an orphan wins.
-A sentence that reaches there holds no internal punctuation at all,
-and is one to rewrite rather than to wrap.
-
-Short is measured in columns, and the threshold is `--min-line`.
-A token count would be the same notion in a second unit:
-at a width of 80 a three-word tail can span twelve columns where every
-other line is guaranteed thirty.
-`--min-line` bounds only the breaks the **column** chose, never the ones the meaning chose:
-a clause ending after six columns earns its own line, which is what semantic line breaks are.
-
-**It renders both versions and compares them before writing anything**,
-and refuses the file if they differ.
-That is not ceremony: writing it turned up a blockquote continuation losing its marker,
-a break that left `**` preceded by a space (which stops being emphasis),
-a bare `>` line silently merging two paragraphs,
-and a sentence split inside `` `overdueMinors !== 0` `` — the splitter does not know Markdown,
-so the atoms are masked before it runs.
+The third choice is a break chosen by the column.
+The specification allows it: item 6 permits a break made to "satisfy line length constraints".
+A sentence that needs it has no internal punctuation.
+Consider rewriting it.
 
 ## Measuring the gap
 
-Turning a rule off hides the one number that decides when to turn it back on.
-`markdownlint-cli2` merges the directory's own configuration into whatever `--config` passes,
-so the `false` wins and the CLI can only ever report nothing.
+`sembr-report` counts what each rule would report, including the rules your configuration turns off.
+Use it to decide when to turn a rule on.
+`markdownlint-cli2` cannot give that count:
+it merges the configuration of the directory into the one you pass with
+`--config`, so a `false` wins.
 
 ```sh
 npx sembr-report doc/*.md
 ```
 
-It reads the rules through the `markdownlint` library, which takes nothing from the filesystem,
-and prints what each one would say.
+It needs `markdownlint`, which is an optional peer dependency of this package.
+
 From a checkout of this package, `npx sembr-report src/fixtures/*.md` prints:
 
 ```text
@@ -436,15 +360,14 @@ From a checkout of this package, `npx sembr-report src/fixtures/*.md` prints:
 36 in 4 of 4 file(s) — SEMBR002 22, SEMBR003 10, SEMBR005 4
 ```
 
-`SEMBR005` appears there although this repository's own configuration turns it off:
-the report counts every rule the package ships, including the ones a configuration disables —
-a comment in the document as much as a file on disk,
-since `markdownlint-configure-file` and `markdownlint-disable` would
-otherwise silence it from the inside.
-The rows come back in the order you asked for them, so two reports can be read side by side.
-It is a report and not a gate, so it exits 0 whatever it finds —
-gating is what markdownlint already does; it exits 1 only on no argument, a path it cannot read,
-or a missing `markdownlint`, which is an optional peer dependency here.
+The report ignores every way of disabling a rule: the configuration file,
+and a `markdownlint-disable` or `markdownlint-configure-file` comment in the document.
+That is why `SEMBR005` appears here, although the configuration of this repository turns it off.
+
+The rows are printed in the order of the arguments.
+
+It is a report, so it exits 0 whatever it finds.
+It exits 1 when it gets no argument, cannot read a path, or cannot find `markdownlint`.
 
 ## Against the specification
 
@@ -453,30 +376,29 @@ What this package covers, and what it does not:
 
 | Spec | | Here |
 | --- | --- | --- |
-| 4 | A break **MUST** occur after a sentence | `SEMBR003` with its default `style` — the only MUST about placement, fixable with `--fix`, and what `sembr-format` produces by default. Its `semantic-breaks-only` style deviates from this item on purpose, and says so |
-| 2 | A break **MUST NOT** alter the rendered output | Checked against the renderer: the tests apply the fixes and the reflow to the fixtures and compare both renderings, whitespace collapsed as HTML collapses it, and `sembr-format` repeats the comparison before it writes a file |
-| 9 | A break **MUST NOT** occur within a hyphenated word | By construction: the formatter splits a sentence into tokens on spaces and the fix replaces the whitespace after a sentence, so no break can fall inside a hyphenated word |
-| 12, 13 | 80 characters **RECOMMENDED**, longer lines allowed for links and code | Not this package's business: `MD013` with `strict: false` already says exactly that |
-| 5 | A break **SHOULD** occur after an independent clause (`,` `;` `:` `—`) | **No rule.** Deciding whether a comma separates independent clauses is the part no rule answers — but `sembr-format` prefers those marks whenever it must break, and `SEMBR005` counts the lines that end on a function word instead |
-| 1, 3, 6, 7, 8, 10, 11 | MAY and SHOULD, on grouping and emphasis | Editorial: not machine-checkable |
+| 4 | A break **MUST** occur after a sentence | `SEMBR003` with its default `style`, fixable with `--fix`. `sembr-format` does it by default. The `semantic-breaks-only` style deviates from it on purpose |
+| 2 | A break **MUST NOT** alter the rendered output | `sembr-format` renders the document before and after, and skips the file when the two differ. The tests do the same for every fix |
+| 9 | A break **MUST NOT** occur within a hyphenated word | The formatter and the fix break only at whitespace |
+| 12, 13 | 80 characters **RECOMMENDED**, longer lines allowed for links and code | Use `MD013` with `strict: false` |
+| 5 | A break **SHOULD** occur after an independent clause (`,` `;` `:` `—`) | No rule. `sembr-format` prefers those marks when it must break, and `SEMBR005` counts the lines that end on a function word |
+| 1, 3, 6, 7, 8, 10, 11 | MAY and SHOULD, on grouping and emphasis | Editorial: no machine can check them |
 
-`SEMBR001`, `SEMBR002` and `SEMBR004` are outside the specification.
-It says where a break should fall; they say what a break must not damage on its way.
-`SEMBR005` is outside it too, and in the other direction:
-it measures how often a break fell where the column chose rather than the meaning,
-which the specification permits (item 6) and a stricter house style need not.
+`SEMBR001`, `SEMBR002` and `SEMBR004` are not in the specification.
+They check that a break does no damage.
+`SEMBR005` is not in it either.
+It counts the breaks chosen by the column, which the specification permits (item 6).
 
 ## What the rules do not read
 
-They run on the micromark token stream, so fenced and indented code blocks,
-HTML blocks and tables are skipped whole, and code spans, link destinations, reference labels,
-link definitions, autolinks,
-inline HTML and images are masked inside a line before any rule sees it.
-Link *text* stays visible: it is prose, and a sentence can end in it —
-unless it is also the link's key,
-which a shortcut `[key]` and a collapsed `[key][]` reference have no second bracket to hold.
-There the text is prose to the reader and an identifier to the parser at once,
-and a character written into it unresolves the link, so it is masked like any other key.
+The rules read prose only.
+
+- Skipped whole: fenced and indented code blocks, HTML blocks and tables.
+- Hidden inside a line: code spans, link destinations, reference labels,
+  link definitions, autolinks, inline HTML and images.
+- Read: the text of a link, because it is prose and a sentence can end in it.
+
+One exception: the text of a shortcut reference `[key]` or a collapsed one `[key][]` is hidden.
+That text is also the key of the link, and a character inserted in it would break the link.
 
 ## Issues and patches
 
