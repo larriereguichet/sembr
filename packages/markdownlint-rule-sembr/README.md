@@ -21,8 +21,6 @@ No rule can decide where the meaning turns. These rules check what a machine can
 npm install --save-dev markdownlint-rule-sembr
 ```
 
-It needs Node 22 or later.
-
 In `.markdownlint-cli2.jsonc`:
 
 ```jsonc
