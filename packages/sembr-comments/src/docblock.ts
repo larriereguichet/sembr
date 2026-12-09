@@ -61,7 +61,7 @@ export function reflowDocblock(text: string, options: Options = {}): string {
   const flush = () => {
     if (run.length === 0) return;
     // No length test here: `wrap` returns a line that already fits unchanged.
-    out.push(...wrap(run.join(' '), marker, marker));
+    out.push(...wrap(run, marker, marker));
     run = [];
   };
 

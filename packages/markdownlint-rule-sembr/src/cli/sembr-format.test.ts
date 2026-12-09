@@ -131,36 +131,55 @@ describe('sembr-format — the command', () => {
    * into obeying different ones.
    */
   describe('the break doctrine', () => {
-    /** Two sentences that fit on one line together, already split across two. */
+    /** Two sentences that fit on one line together, on one line or split across two. */
     const SPLIT = "Rules in force in this repo.\nLiving document — edit it directly, don't create an ADR per rule.\n";
     const JOINED = SPLIT.replace('repo.\nLiving', 'repo. Living');
 
     const withStyle = (style: string) =>
       tree({
-        'a.md': SPLIT,
+        'a.md': JOINED,
         '.markdownlint-cli2.jsonc': `{ "config": { "MD013": { "line_length": 120 }, "SEMBR003": { "style": "${style}" } } }\n`,
       });
 
-    it('joins two whole sentences that fit, when the configuration says so', () => {
+    /** Under `semantic-breaks-only` the formatter keeps the source's choice, either way. */
+    it('keeps two sentences on one line or on two, as the source has them, when the configuration says so', () => {
       const dir = withStyle('semantic-breaks-only');
       expect(run(['a.md'], dir).status).toBe(0);
       expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(JOINED);
+
+      const split = tree({
+        'a.md': SPLIT,
+        '.markdownlint-cli2.jsonc': readFileSync(join(dir, '.markdownlint-cli2.jsonc'), 'utf8'),
+      });
+      expect(run(['a.md'], split).status).toBe(0);
+      expect(readFileSync(join(split, 'a.md'), 'utf8')).toBe(SPLIT);
     });
 
-    /** The second sentence spans 65 columns, so a short sentence limit of 40 keeps the two apart. */
+    /**
+     * A run of 154 columns cannot stay on one line, so the limit decides what shares one.
+     * The second sentence spans 53 columns: a limit of 40 gives it a line of its own.
+     */
     it('reads the short sentence limit from SEMBR003, and lets the flag override it', () => {
+      const [a, b, c] = [
+        'This is the core of the guide.',
+        'Each mark answers one question, and only one of them.',
+        'If none of the marks applies, use plain text and move on to the next.',
+      ];
       const config = (shortSentence: string) =>
         `{ "config": { "MD013": { "line_length": 120 }, "SEMBR003": { "style": "semantic-breaks-only"${shortSentence} } } }\n`;
-      const configured = tree({ 'a.md': SPLIT, '.markdownlint-cli2.jsonc': config(', "short_sentence": 40') });
+      const configured = tree({
+        'a.md': `${a} ${b} ${c}\n`,
+        '.markdownlint-cli2.jsonc': config(', "short_sentence": 40'),
+      });
       expect(run(['a.md'], configured).status).toBe(0);
-      expect(readFileSync(join(configured, 'a.md'), 'utf8')).toBe(SPLIT);
+      expect(readFileSync(join(configured, 'a.md'), 'utf8')).toBe(`${a}\n${b}\n${c}\n`);
 
-      const flagged = tree({ 'a.md': SPLIT, '.markdownlint-cli2.jsonc': config('') });
+      const flagged = tree({ 'a.md': `${a} ${b} ${c}\n`, '.markdownlint-cli2.jsonc': config('') });
       expect(run(['--short-sentence', '40', 'a.md'], flagged).status).toBe(0);
-      expect(readFileSync(join(flagged, 'a.md'), 'utf8')).toBe(SPLIT);
+      expect(readFileSync(join(flagged, 'a.md'), 'utf8')).toBe(`${a}\n${b}\n${c}\n`);
     });
 
-    it('leaves them split under the conformant doctrine', () => {
+    it('splits them under the conformant doctrine', () => {
       const dir = withStyle('one-sentence-per-line');
       run(['a.md'], dir);
       expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(SPLIT);
@@ -177,7 +196,7 @@ describe('sembr-format — the command', () => {
       const { status, stderr } = run(['--style', 'sentences', 'a.md'], dir);
       expect(status).toBe(2);
       expect(stderr).toContain('is not one of');
-      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(SPLIT);
+      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(JOINED);
     });
 
     /**
@@ -192,7 +211,7 @@ describe('sembr-format — the command', () => {
       expect(status).toBe(1);
       expect(stderr).toContain('semantic-break-only');
       expect(stderr).toContain('.markdownlint-cli2.jsonc');
-      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(SPLIT);
+      expect(readFileSync(join(dir, 'a.md'), 'utf8')).toBe(JOINED);
     });
 
     /**

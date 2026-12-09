@@ -276,7 +276,35 @@ export function sentencesOf(text: string, extra: readonly string[], unbreakable:
     }
     push(node.range[0], node.range[1]);
   }
-  return merged;
+  return merged.flatMap((sentence) => afterNumbers(text, sentence, straddles));
+}
+
+/**
+ * Matches a sentence end `sentence-splitter` does not see: a number, a full stop, then a capital.
+ * The splitter never ends a sentence after a number, because `1.` may number a list.
+ * Running text has no list marker in the middle of a line, so the whitespace before the number
+ * is required, and a number at the start of a sentence is left alone.
+ */
+const NUMBER_END = /(?<=\s\d(?:[\d.,\u202f]*\d)?\.)\s+(?=\p{Lu})/gu;
+
+/** Splits a sentence at each `NUMBER_END` that falls outside an unbreakable span. */
+function afterNumbers(
+  text: string,
+  sentence: Sentence,
+  straddles: (end: number, start: number) => boolean,
+): Sentence[] {
+  const out: Sentence[] = [];
+  let start = sentence.range[0];
+  for (const match of sentence.raw.matchAll(NUMBER_END)) {
+    const end = sentence.range[0] + match.index;
+    const next = end + match[0].length;
+    if (straddles(end, next)) continue;
+    out.push({ type: 'Sentence', raw: text.slice(start, end), range: [start, end] });
+    start = next;
+  }
+  if (out.length === 0) return [sentence];
+  out.push({ type: 'Sentence', raw: text.slice(start, sentence.range[1]), range: [start, sentence.range[1]] });
+  return out;
 }
 
 /**

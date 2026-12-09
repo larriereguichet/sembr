@@ -733,8 +733,8 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   });
 
   it.each([
-    [100, 134],
-    [120, 123],
+    [100, 136],
+    [120, 125],
   ])('reflows into %i-column lines, %i of them', (width, lines) => {
     expect(format(declaration, { width }).split('\n')).toHaveLength(lines);
   });
@@ -911,19 +911,46 @@ describe('format — packing sentences', () => {
    * `shortSentence` is the longest sentence that may share a line.
    * Short ones pack up to the width, and a longer one keeps a line of its own.
    */
-  describe('the short sentence limit', () => {
-    const THREE = 'This is the core of the guide. Each mark answers one question. If none applies, use plain text.';
-
-    it('packs short sentences up to the width', () => {
-      expect(format(THREE, { ...STYLE, shortSentence: 40 })).toBe(THREE);
-      expect(format(THREE, { ...STYLE, shortSentence: 40, width: 70 }).split('\n')).toHaveLength(2);
+  /**
+   * A break the source put between two sentences is the author's, and packing never undoes it.
+   * Sentences the source put on one line stay there while they fit.
+   * Only a run whose sentences end mid-line, such as a paragraph wrapped at a column,
+   * is broken sentence by sentence.
+   */
+  describe('the breaks the source chose', () => {
+    it('never joins two sentences the source put on separate lines', () => {
+      expect(format('Short one.\nShort two.', STYLE)).toBe('Short one.\nShort two.');
     });
 
-    it('gives a longer sentence a line of its own', () => {
-      expect(format(TWO, { ...STYLE, shortSentence: 40 })).toBe(TWO.replace('repo. ', 'repo.\n'));
-      expect(format(THREE, { ...STYLE, shortSentence: 30 })).toBe(
-        'This is the core of the guide.\nEach mark answers one question.\nIf none applies, use plain text.',
-      );
+    it('keeps on one line the sentences the source put there, while they fit', () => {
+      expect(format(TWO, { ...STYLE, shortSentence: 20 })).toBe(TWO);
+      expect(format('Une. Deux.\nTrois.', STYLE)).toBe('Une. Deux.\nTrois.');
+    });
+
+    it('reads a paragraph wrapped at a column as one run', () => {
+      const wrapped =
+        'This is the core of the guide. Each mark\nanswers one question. If none applies, use plain\ntext.';
+      expect(format(wrapped, STYLE)).toBe(wrapped.replaceAll('\n', ' '));
+    });
+  });
+
+  /**
+   * `shortSentence` is the longest sentence that may share a line,
+   * in a run the source did not already lay out on one line.
+   * Here the run spans 154 columns: it cannot stay on one line.
+   */
+  describe('the short sentence limit', () => {
+    const A = 'This is the core of the guide.';
+    const B = 'Each mark answers one question, and only one of them.';
+    const C = 'If none of the marks applies, use plain text and move on to the next.';
+    const RUN = `${A} ${B} ${C}`;
+
+    it('packs any sentence that fits, when no limit is set', () => {
+      expect(format(RUN, STYLE)).toBe(`${A} ${B}\n${C}`);
+    });
+
+    it('gives a sentence over the limit a line of its own', () => {
+      expect(format(RUN, { ...STYLE, shortSentence: 40 })).toBe(`${A}\n${B}\n${C}`);
     });
   });
 
@@ -931,5 +958,38 @@ describe('format — packing sentences', () => {
     for (const source of [TWO, '# T\n\n- un. deux.\n\n> trois. quatre.\n']) {
       expect(render(format(source, STYLE))).toBe(render(source));
     }
+  });
+});
+
+/**
+ * Where a long sentence breaks.
+ * A colon, a semicolon or a dash closes more than a comma does,
+ * so the formatter prefers one of them to a later comma.
+ */
+describe('format — the strongest boundary that fits', () => {
+  it('breaks after a colon rather than after the first item of the list it opens', () => {
+    const text =
+      '`sembr-format` reads three settings of `SEMBR003` from the same configuration: `style`, `short_sentence` and `abbreviations`.';
+    expect(format(text, { width: 120 }).split('\n')[0]).toMatch(/configuration:$/);
+  });
+});
+
+/**
+ * `sentence-splitter` never ends a sentence after a number, because `1.` may number a list.
+ * In running text, a number, a full stop and a capital end one sentence and open the next.
+ */
+describe('format — a sentence that ends on a number', () => {
+  const TEXT =
+    'Five such cases were run through `sembr-format` at a ceiling of 100. All five were rewritten, and the output was identical.';
+
+  it('ends the sentence after the number', async () => {
+    expect(format(TEXT, { width: 120 }).split('\n')[0]).toMatch(/100\.$/);
+    expect(await check('SEMBR003', `# T\n\n${TEXT}\n`)).toHaveLength(1);
+  });
+
+  it('does not end it when a lowercase word follows', () => {
+    expect(format('It ran at a ceiling of 100. then it stopped.', { width: 120 })).toBe(
+      'It ran at a ceiling of 100. then it stopped.',
+    );
   });
 });

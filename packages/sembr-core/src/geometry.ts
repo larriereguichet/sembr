@@ -152,21 +152,36 @@ const ANY: Side = { prefix: '', min: 0, max: Number.POSITIVE_INFINITY };
  *
  * `onBoundary` requires the cut to fall after a token that matches `BOUNDARY`.
  * Only the last resort of the stranded-tail repair in `wrap` turns it off.
+ *
+ * `strongest` prefers a cut after a `STRONG` mark to a later cut after a comma.
+ * Without it, a list opened by a colon is cut after its first item.
  */
 function latestCut(
   tokens: string[],
-  { head, tail = ANY, onBoundary = true }: { head: Side; tail?: Side; onBoundary?: boolean },
+  {
+    head,
+    tail = ANY,
+    onBoundary = true,
+    strongest = false,
+  }: { head: Side; tail?: Side; onBoundary?: boolean; strongest?: boolean },
 ): number {
+  let weak: number | undefined;
   for (let i = tokens.length - 1; i > 0; i--) {
     const left = rendered(head.prefix, tokens.slice(0, i));
     if (left < head.min) break;
     if (left > head.max) continue;
     const right = rendered(tail.prefix, tokens.slice(i));
     if (right < tail.min || right > tail.max) continue;
-    if (!onBoundary || BOUNDARY.test(tokens[i - 1])) return i;
+    if (!onBoundary) return i;
+    if (!BOUNDARY.test(tokens[i - 1])) continue;
+    if (!strongest || STRONG.test(tokens[i - 1])) return i;
+    weak ??= i;
   }
-  return tokens.length;
+  return weak ?? tokens.length;
 }
+
+/** Matches a token that closes more than a comma does: a sentence end, `;`, `:` or a dash. */
+const STRONG = /[.!?;:—]["»)\]]?\*{0,2}$/;
 
 /**
  * Binds one dialect and one document's settings, and returns `lines`.
@@ -255,6 +270,7 @@ export function engine(dialect: Dialect, settings: Settings) {
       if (current.length > 0 && rendered(prefixAt(runs.length), [...current, token]) > width) {
         const cut = latestCut(current, {
           head: { ...ANY, prefix: prefixAt(runs.length), min: minLine },
+          strongest: true,
         });
         runs.push(current.slice(0, cut));
         current = current.slice(cut);
@@ -312,33 +328,62 @@ export function engine(dialect: Dialect, settings: Settings) {
   };
 
   /**
-   * Wraps each sentence on its own, and joins one onto the line before when packing allows it.
+   * Packs the sentences of one run, keeping every break the source put between two sentences.
    *
-   * A line holds several sentences only if each is whole and short enough, and the line fits.
-   * So every break inside a sentence is the one `one-sentence-per-line` would make,
-   * and a sentence never starts on a line it cannot finish.
-   * Joining sentences inside one wrap instead lets the line fill to the width
+   * The source lines split the sentences into chunks:
+   * a chunk ends where a sentence ends a source line.
+   * A break there is the author's, and no chunk is joined to the next.
+   *
+   * A chunk the source laid out on one line stays on one line while it fits.
+   * Otherwise each sentence is wrapped on its own, as `one-sentence-per-line` wraps it,
+   * and a short one joins the line before when that line holds only whole short sentences.
+   * So a sentence never starts on a line it cannot finish:
+   * joining sentences inside one wrap lets the line fill to the width
    * and cuts the next sentence at the column.
    *
-   * `body` is what a joined sentence adds: its tokens, restored, with no prefix and no escape.
-   * It never opens a line, so `escapeLead` has nothing to do.
+   * `ends` holds, for each source line but the last, the count of non-blank characters up to its end.
+   * Neither the typography nor the masking changes that count, so it locates a break in any reading.
+   * `body` is a sentence restored, with no prefix and no escape.
    */
-  const packed = (nodes: Sentence[], firstPrefix: string, contPrefix: string, view: Masked): string[] => {
+  const packed = (
+    nodes: Sentence[],
+    ends: ReadonlySet<number>,
+    firstPrefix: string,
+    contPrefix: string,
+    view: Masked,
+  ): string[] => {
     const limit = settings.shortSentence ?? Number.POSITIVE_INFINITY;
-    const out: string[] = [];
-    // Whether the last line holds only whole sentences short enough to share it.
-    let open = false;
+    const chunks: string[][] = [];
+    let chunk: string[] = [];
+    let seen = 0;
     for (const raw of nodes.map((node) => node.raw.trim()).filter((r) => r !== '')) {
-      const lines = wrap(raw, out.length === 0 ? firstPrefix : contPrefix, contPrefix, view);
-      const body = tokenize(raw, view, () => false).join(' ');
-      const short = lines.length === 1 && body.length <= limit;
-      const last = out.at(-1);
-      if (short && open && last !== undefined && `${last} ${body}`.length <= width) {
-        out[out.length - 1] = `${last} ${body}`;
+      if (chunk.length === 0) chunks.push(chunk);
+      chunk.push(raw);
+      seen += nonBlank(view.restore(raw));
+      if (ends.has(seen)) chunk = [];
+    }
+    const out: string[] = [];
+    for (const chunk of chunks) {
+      const bodies = chunk.map((raw) => tokenize(raw, view, () => false).join(' '));
+      const prefix = out.length === 0 ? firstPrefix : contPrefix;
+      const whole = bodies.join(' ');
+      if (chunk.length > 1 && prefix.length + whole.length <= width) {
+        out.push(prefix + dialect.escapeLead(whole));
         continue;
       }
-      out.push(...lines);
-      open = short;
+      // Whether the last line holds only whole sentences short enough to share it.
+      let open = false;
+      chunk.forEach((raw, i) => {
+        const lines = wrap(raw, out.length === 0 ? firstPrefix : contPrefix, contPrefix, view);
+        const short = lines.length === 1 && bodies[i].length <= limit;
+        const last = out.at(-1);
+        if (short && open && last !== undefined && `${last} ${bodies[i]}`.length <= width) {
+          out[out.length - 1] = `${last} ${bodies[i]}`;
+          return;
+        }
+        out.push(...lines);
+        open = short;
+      });
     }
     return out;
   };
@@ -350,13 +395,15 @@ export function engine(dialect: Dialect, settings: Settings) {
    * mask what must not be split, split into sentences,
    * and wrap each one, packing short ones if the settings say so.
    *
+   * `source` is the run's text, or its source lines: packing keeps a break between two lines.
    * `firstPrefix` is rendered before the run's first line, `contPrefix` before every later one.
    *
    * `sentencesOf` is given an empty `unbreakable` list,
    * because the dialect has just masked every such span.
    * `dialect.unbreakable` is for a reader of an unmasked line: a host's rule, and `wouldResplit`.
    */
-  const lines = (text: string, firstPrefix: string, contPrefix: string): string[] => {
+  const lines = (source: string | readonly string[], firstPrefix: string, contPrefix: string): string[] => {
+    const text = typeof source === 'string' ? source : source.join(' ');
     // Typography comes before masking, and is read through the dialect's own narrowing.
     // Masking hides an emphasis run as one atom, and a sentence can end inside one.
     // The non-breaking space must also be in place before `tokenize` splits,
@@ -364,7 +411,7 @@ export function engine(dialect: Dialect, settings: Settings) {
     const typeset = settings.spacing ? spaced(text, dialect.hideTypography(text)) : text;
     const { masked, view } = dialect.mask(typeset);
     const nodes = sentencesOf(masked, settings.abbreviations, []);
-    if (settings.packSentences) return packed(nodes, firstPrefix, contPrefix, view);
+    if (settings.packSentences) return packed(nodes, lineEnds(source), firstPrefix, contPrefix, view);
     const out: string[] = [];
     let prefix = firstPrefix;
     for (const node of nodes) {
@@ -375,6 +422,21 @@ export function engine(dialect: Dialect, settings: Settings) {
   };
 
   return { lines };
+}
+
+/** Counts the characters of `text` that are not blank. */
+const nonBlank = (text: string) => text.replace(/\s/g, '').length;
+
+/** Returns, for each source line but the last, the count of non-blank characters up to its end. */
+function lineEnds(source: string | readonly string[]): Set<number> {
+  const ends = new Set<number>();
+  if (typeof source === 'string') return ends;
+  let seen = 0;
+  for (const line of source.slice(0, -1)) {
+    seen += nonBlank(line);
+    ends.add(seen);
+  }
+  return ends;
 }
 
 /**

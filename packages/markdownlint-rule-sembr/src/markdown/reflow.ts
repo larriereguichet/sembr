@@ -43,7 +43,7 @@ function emit(block: string[], { lines }: Engine): string[] {
     // A run opens on the block's marker only when nothing has been emitted yet.
     // The packer and the wrapper must measure behind the same prefix, so it is chosen once.
     const prefix = out.length === 0 ? lead : cont;
-    out.push(...lines(run.join(' '), prefix, cont));
+    out.push(...lines(run, prefix, cont));
     run = [];
   };
   block.forEach((line, index) => {

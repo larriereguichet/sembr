@@ -19,8 +19,8 @@
 An interface is accessible when it works
 **by keyboard, by screen reader, and in any condition** —
 low vision, no mouse, reduced motion, a small screen.
-Built in from the start,
-it's cheap; retrofitted, it's a rewrite.
+Built in from the start, it's cheap;
+retrofitted, it's a rewrite.
 The spine: **use the platform's semantics**,
 reach for overrides only when they run out,
 and **verify with the real tools**.
