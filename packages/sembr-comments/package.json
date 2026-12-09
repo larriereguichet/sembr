@@ -1,6 +1,6 @@
 {
   "name": "@larriereguichet/sembr-comments",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "semantic line breaks inside code comments",
   "license": "MIT",
   "type": "module",

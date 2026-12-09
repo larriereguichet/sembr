@@ -35,7 +35,7 @@ The dialect of `@larriereguichet/sembr-comments` is a short, complete example.
 
 ## Status
 
-`0.1.0`. The code comes from `markdownlint-rule-sembr@0.4.0`.
+`0.2.0`. The code comes from `markdownlint-rule-sembr@0.4.0`.
 
 The published package is JavaScript with type declarations, compiled by `tsc` at `prepack`.
 Node does not strip types from a file under `node_modules`, so the TypeScript sources cannot ship.
