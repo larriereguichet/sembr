@@ -1,11 +1,8 @@
 /**
- * **Where a comment is, and the four places something only looks like one.**
+ * Tests where a comment is, and the four places where code only looks like one.
  *
- * This is the file that justifies depending on a parser at all.
- * Every case below is one a regex gets wrong,
- * and getting one wrong means rewriting code as though it were prose —
- * the only way this tool can corrupt a file that its two invariants would not catch,
- * since the words of a mangled regex are preserved just as faithfully as the words of a sentence.
+ * A regex gets each of these cases wrong, and a wrong answer rewrites code as prose.
+ * The word check of `./docblock.ts` does not catch that, because the words survive.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -43,9 +40,8 @@ describe('what only looks like a comment', () => {
   });
 
   /**
-   * The one hazard no line-anchored heuristic survives:
-   * a template literal is the only string that may carry a raw newline,
-   * so a `/**` of its own at the start of a line is inside it and not a comment.
+   * A template literal is the only string that may hold a raw newline.
+   * So a `/**` at the start of a line can sit inside one, and no line-anchored pattern can tell.
    */
   it('does not read a template literal as a comment, newlines and all', () => {
     const source = ['const t = `', '/** pas un docblock */', '`;'].join('\n');

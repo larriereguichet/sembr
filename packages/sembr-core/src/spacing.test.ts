@@ -5,11 +5,10 @@ const NBSP = ' ';
 const THIN_NBSP = ' ';
 
 /**
- * The shared substitution, read directly.
+ * Tests the edit list itself.
  *
- * `SEMBR002` and `sembr-format` both consume this module,
- * and each has its own tests through its own surface;
- * what they cannot show is an edit list that is wrong *as a list* —
+ * `SEMBR002` and `sembr-format` each test this module through their own surface.
+ * Neither can show an edit list that is wrong as a list:
  * the rule hands every edit to markdownlint, which resolves overlaps its own way,
  * and the formatter applies them itself.
  */
@@ -19,10 +18,9 @@ describe('spacing — the edits both consumers read', () => {
   });
 
   /**
-   * A space after `«` that also precedes a mark is matched by both scans, which are two on purpose.
-   * Two edits at one index made `spaced` insert two characters for one space —
-   * render-equal and bounded, but a character the source never had —
-   * and reached `onError` as two `fixInfo` with the same `editColumn`,
+   * A space after `«` that also precedes a mark is matched by both scans of `spacingEdits`.
+   * Two edits at one index make `spaced` insert two characters for one space.
+   * They also reach `onError` as two `fixInfo` with the same `editColumn`,
    * an overlap for `--fix` to resolve.
    */
   it('reports one edit for a space two readings claim', () => {

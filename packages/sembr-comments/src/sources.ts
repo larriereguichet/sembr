@@ -1,48 +1,34 @@
 /**
- * Where the comments are in a source file — the one question this package cannot answer itself,
- * and the one place a shortcut corrupts code.
+ * Finds the comments of a source file, with a parser.
  *
- * **A regex is why this is a parse and not a scan.** `/` is ambiguous in JavaScript:
- * it opens a regex literal or divides, and only a parser that knows what came before can tell.
- * Scanning tokens linearly, `/ab//cd/` reads as a slash, a word, and a line comment —
- * so a regex holding `//` or a star pair becomes a "comment" the reflow then rewrites.
- * `sources.test.ts` pins all four of those: the two regex forms, a string,
- * and a template literal, which is the only string that may carry a raw newline and so the only one
- * where a `/**` alone at the start of a line is not a comment.
+ * A scan cannot do it.
+ * In JavaScript a `/` opens a regex literal or divides, and only the parser knows which.
+ * A scanner reads `/ab//cd/` as a slash, a word and a line comment.
+ * The reflow would then rewrite part of a regex as prose,
+ * and the word check of `./docblock.ts` would not notice:
+ * the words of the regex are all still there.
+ * `sources.test.ts` pins the four look-alikes: two regex forms, a string and a template literal.
  *
- * The invariants in `./docblock.ts` cannot save us here,
- * which is why the parser is worth its weight:
- * the words of a mangled regex survive a reflow exactly as faithfully as the words of a sentence.
- *
- * **`typescript` is a peer, not a dependency.** The stable parser API —
- * a decade of being the thing prettier and eslint lex with — lives in the 5.x line;
- * `typescript@7` is the native port,
- * whose main entry exports `version` and whose compiler API its own package
- * publishes under `unstable/`.
- * A consumer that has TypeScript at all has this, so the peer costs nothing to install;
- * a consumer that moves to 7 needs a second branch here,
- * and knowing that is cheaper than guessing it later.
+ * `typescript` is a peer dependency, on the 5.x line.
+ * `typescript@7` is the native port:
+ * its main entry exports only `version` and `versionMajorMinor`,
+ * and its compiler API is published under `unstable/`.
+ * A consumer on 7 needs a second branch here.
  */
 
 import ts from 'typescript';
 import type { CommentRange } from './docblock.ts';
 
 /**
- * Every comment of `source`, sorted and disjoint, as `./docblock.ts` requires.
+ * Returns every comment of `source`, sorted and disjoint, as `reflowComments` requires.
  *
- * The positions come from the parsed tree rather than from the text:
- * each node is asked for the trivia before it and after it,
- * which is what `getLeadingCommentRanges` was built to read and what makes the
- * regex question somebody else's.
- * A comment in a place no node reports is simply not found, and so not reflowed —
- * the safe direction, and the reason `endOfFileToken` is asked explicitly:
- * a trailing comment at the end of a file is leading trivia of nothing else.
+ * Each node of the parsed tree is asked for the comments before and after it.
+ * A comment that no node reports is not found, and so not reflowed.
+ * That is the safe direction.
+ * The end-of-file token is asked explicitly, because a comment at the end of a file belongs to it.
  *
- * `.tsx` is the default dialect because it is the stricter reading of the two:
- * in `.ts` a `<T>` is a type assertion and in `.tsx` it opens an element,
- * and a file that parses either way yields the same comments.
- * A parse error does not throw — TypeScript recovers —
- * so a file mid-edit gives up the comments it can and no more.
+ * The source is parsed as TSX, which also reads plain TypeScript.
+ * TypeScript recovers from a parse error, so a file mid-edit still yields the comments it can.
  */
 export function commentRanges(source: string, fileName = 'input.tsx'): CommentRange[] {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -50,10 +36,8 @@ export function commentRanges(source: string, fileName = 'input.tsx'): CommentRa
   const add = (ranges: readonly ts.CommentRange[] | undefined) => {
     for (const range of ranges ?? []) byPos.set(range.pos, { pos: range.pos, end: range.end });
   };
-  // `getChildren` and not `forEachChild`, which skips tokens — and a token is the only
-  // neighbour some comments have. Two cases found it: `/* x */` alone in an empty function
-  // body, whose next neighbour is the closing brace, and `{/* x */}` in JSX, whose
-  // neighbours are both braces. Walking nodes only, both were silently missed.
+  // `getChildren`, because `forEachChild` skips tokens and some comments touch only tokens:
+  // `/* x */` alone in an empty function body, or `{/* x */}` in JSX.
   const visit = (node: ts.Node) => {
     add(ts.getLeadingCommentRanges(source, node.getFullStart()));
     add(ts.getTrailingCommentRanges(source, node.getEnd()));
@@ -62,8 +46,6 @@ export function commentRanges(source: string, fileName = 'input.tsx'): CommentRa
   visit(file);
   add(ts.getLeadingCommentRanges(source, file.endOfFileToken.getFullStart()));
   const sorted = [...byPos.values()].sort((a, b) => a.pos - b.pos);
-  // Disjoint by construction above — one entry per start offset — but a nested range would
-  // make the reflow's splice walk backwards, so the property is enforced rather than
-  // assumed.
+  // A nested range would make the splice in `reflowComments` walk backwards, so drop any.
   return sorted.filter((range, i) => i === 0 || range.pos >= sorted[i - 1].end);
 }

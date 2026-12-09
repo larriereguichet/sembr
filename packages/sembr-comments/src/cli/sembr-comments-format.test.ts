@@ -1,10 +1,9 @@
 /**
- * The bin, spawned — because what a consumer runs is the process, not the module.
+ * Tests the bin as a spawned process, which is what a consumer runs.
  *
- * `docblock.test.ts` holds the invariants and `sources.test.ts` holds the lexing;
- * what is left to this file is the part only a process has: that it writes,
- * that `--check` does not, that running twice changes nothing,
- * and that a bad width is refused before a single file is touched.
+ * `docblock.test.ts` covers the invariants and `sources.test.ts` the lexing.
+ * This file covers what only a process does: it writes, `--check` does not,
+ * a second run changes nothing, and a bad width is refused before any file is touched.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -47,8 +46,7 @@ describe('sembr-comments-format', () => {
     const after = readFileSync(path, 'utf8');
     expect(after).not.toBe(LONG);
     expect(after).toContain('Une première phrase.\n');
-    // The code around it is untouched, which is the invariant the module asserts and the
-    // process must not break on its way to disk.
+    // The code around the comment is untouched.
     expect(after.endsWith('export const a = 1;\n') || after.endsWith('export const a = 1;')).toBe(true);
   });
 
@@ -91,8 +89,7 @@ describe('sembr-comments-format', () => {
   });
 
   it('leaves a regex that looks like a comment alone', () => {
-    // The lexing is `sources.test.ts`'s subject; this is the same claim at process level,
-    // where a mistake would have written to disk.
+    // `sources.test.ts` tests the lexing. This checks the same claim on what reaches the disk.
     const source = ['const r = /a\\/\\/b/;', LONG].join('\n');
     const path = withSource(source);
     expect(run('--width', '60', path).status).toBe(0);

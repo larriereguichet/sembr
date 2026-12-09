@@ -1,93 +1,80 @@
 /**
- * Where a sentence ends and where a clause turns — in prose, in no notation at all.
+ * Where a sentence ends and where a clause turns, in prose of any notation.
  *
- * Every host that enforces semantic line breaks must agree to the character:
- * a lint rule reads a single output line, a formatter reads the whole joined block,
- * and `sentence-splitter` is context-sensitive —
- * so any divergence in how they call it shows up as the formatter emitting a
- * line the rule then rejects.
- * Sharing one splitter is what keeps them in lockstep.
+ * A lint rule reads a single output line, and a formatter reads the whole joined block.
+ * `sentence-splitter` is context-sensitive, so both must call it the same way.
+ * If they diverge, the formatter emits a line the rule then rejects.
+ * Sharing this module keeps them in lockstep.
  *
- * The lockstep is on FORMATTER OUTPUT:
- * the formatter never breaks a sentence boundary that a joined line would re-split,
- * so the rule accepts what it emits.
- * On hand-written input the rule is deliberately stricter —
- * an emphasis span that opens on one line and closes on another is unclosed on either line alone,
- * so this function cannot see it there and the rule still flags a mid-line end.
+ * The lockstep holds on formatter output only:
+ * the formatter never emits a line that the rule, reading it alone, would split again.
+ * On hand-written input the rule is stricter.
+ * An emphasis span that opens on one line and closes on another is unclosed on either line alone.
+ * `sentencesOf` cannot see it there, so the rule still flags a mid-line end.
  *
- * **The notation's own grammar is not here**, and that is the seam: a blockquote marker,
- * a hard break, an emphasis span are Markdown's, and they live in the host that speaks Markdown.
- * What a `Dialect` answers is listed in `./geometry.ts`.
+ * The notation's own grammar is not here.
+ * A quote marker, a hard break or an emphasis span belongs to the host that speaks the notation.
+ * `Dialect` in `./geometry.ts` lists what a host answers.
  */
 import { DefaultAbbrMarkerOptions, split as splitSentences } from 'sentence-splitter';
 
-/**
- * **A half-open offset pair, and the only shape the geometry and the rules share.**
- *
- * An emphasis span is one; so is a sentence's `range`.
- * Stated once because a pair of numbers says nothing about which end is which,
- * and every consumer reads `[0]` as the start and `[1]` as the first offset past the end.
- */
+/** A half-open pair of offsets: `[0]` is the start, `[1]` the first offset past the end. */
 export type Span = [number, number];
 
 /**
- * A sentence as this module merges them, which is not quite `sentence-splitter`'s node:
- * an abbreviation,
- * a straddling emphasis span or an orphaned mark each make two of its nodes one of these.
- * `raw` and `range` are kept in step by `extend`.
+ * A sentence as `sentencesOf` merges them.
+ * It can join two `sentence-splitter` nodes: after an abbreviation, across an unbreakable span,
+ * or before an orphaned mark.
+ * `extend` keeps `raw` and `range` in step.
  */
 export type Sentence = { type: 'Sentence'; raw: string; range: Span };
 
 /**
- * A sentence boundary that falls mid-line, with the whitespace that follows it —
- * which a host's rule turns into a break and the engine's own `wouldResplit` only counts.
+ * A sentence end that falls mid-line: `end` is the offset just past it,
+ * `gap` the whitespace that follows.
+ * A host's rule turns it into a break.
+ * `wouldResplit` in `./geometry.ts` only counts them.
  */
 export type MidLineEnd = { end: number; gap: string };
 
 /**
- * Punctuation that closes a clause and so must never open a line:
- * SEMBR001 rejects a line that opens on one of these,
- * and the formatter glues them back so it never emits such a line.
- * One definition keeps the two in step.
+ * Punctuation that closes a clause and so must never open a line.
+ * `SEMBR001` rejects a line that opens on one of these,
+ * and the formatter glues them to the word before so that it never emits such a line.
+ * Both read this one definition.
  */
 export const ORPHAN_PUNCTUATION = ':;!?»,)';
 
 /**
- * A boundary of meaning, at the end of a token: the sentence-final marks,
- * the clause marks of the spec's item 5 (`,` `;` `:` `—`),
- * and the closing delimiters that may trail one.
+ * Matches a token that ends on a boundary of meaning:
+ * a sentence-final mark or a clause mark of the spec's item 5 (`,` `;` `:` `—`),
+ * then any closing quote, bracket or emphasis delimiter that trails it.
  *
- * **It lives here so that it can be shared**, which it is not yet:
- * `sembr-format` picks its breaks with it and nothing else reads it.
- * `SEMBR003` would need it to judge a break off a boundary,
- * and under `semantic-breaks-only` it stands aside instead — so no test exercises the pair.
- * The move is the intent, not an invariant:
- * two copies would make the lockstep between formatter and rule a coincidence,
- * and one copy is what makes it possible to be a property later.
+ * The engine picks its breaks with it, and `SEMBR005` exempts a line that ends on one.
+ * One copy keeps the formatter and the rule reading a boundary the same way.
  */
 export const BOUNDARY = /[.!?;:,—»)\]]["»)\]]?\*{0,2}$/;
 
 /**
- * Extra abbreviations, added on top of `sentence-splitter`'s built-in English list so a default
- * configuration handles French prose too — these are the stops French writes mid-sentence;
- * the rest of the tool is language-agnostic.
- * Both the rule and the formatter start from this list, so the defaults keep them in step,
- * and `SEMBR003`'s `abbreviations` adds to it on both sides,
- * `sembr-format` reading that key out of the markdownlint configuration as the rule does.
- * An abbreviation every corpus needs belongs HERE;
- * one a single repository needs belongs in its configuration.
+ * Abbreviations added to `sentence-splitter`'s built-in English list:
+ * the stops French writes mid-sentence.
+ * The rest of the tool is language-agnostic.
+ *
+ * The rule and the formatter both start from this list,
+ * and `SEMBR003`'s `abbreviations` adds to it on both sides.
+ * An abbreviation every corpus needs belongs here.
+ * One a single repository needs belongs in its configuration.
  */
 export const DEFAULT_ABBREVIATIONS = ['p.', 'ex.', 'cf.', 'réf.', 'env.', 'M.', 'Mme', 'éd.'];
 
 /**
- * The closed classes a clause never ends on: articles, prepositions, conjunctions, pronouns.
- * English and French, because those are the two languages this package's own corpus is written in —
- * `function_words` adds to the list rather than replacing it, which is how a third language joins.
+ * The closed classes a clause never ends on: articles, prepositions,
+ * conjunctions and pronouns, in English and French.
+ * A host's `function_words` adds to the list, which is how a third language joins.
  *
- * **The list *is* the rule**, so it is data and not a regex:
- * a line ending on one of these broke mid-clause, since no clause closes on `the` or `et`.
- * Followed by punctuation the word is at a boundary and the tell does not
- * apply, which `BOUNDARY` decides.
+ * A line ending on one of these broke mid-clause, since no clause closes on `the` or `et`.
+ * Followed by punctuation, the word is at a boundary and the tell does not apply.
+ * `BOUNDARY` decides that.
  */
 export const DEFAULT_FUNCTION_WORDS = [
   // English
@@ -199,20 +186,21 @@ function abbrOptions(abbreviations: readonly string[]) {
 }
 
 /**
- * The character before an abbreviation, for it to count as one: a word boundary.
- * `\s` already matches the non-breaking and thin spaces French sets around its
- * punctuation, so nothing more is needed.
+ * Matches the character that must precede an abbreviation for it to count as one.
+ * `\s` already matches the non-breaking and thin spaces French sets around its punctuation.
  */
 const WORD_BOUNDARY = /[\s(«"']/;
 
 /**
- * Does `text` end with a known abbreviation on a word boundary?
- * `sentence-splitter` ends a sentence at `cf. ADR-0065` —
- * it cannot tell a proper noun from a fresh sentence —
- * and a known abbreviation stitches the fragments back.
- * It consults only the passed list, not `sentence-splitter`'s own English defaults,
- * so an English look-alike (`Al.`, `No.`, `Co.`, `St.`)
- * does not silently swallow a real sentence break; and `0.2.0.`, in no list, still splits.
+ * Tells whether `text` ends with a known abbreviation on a word boundary.
+ *
+ * `sentence-splitter` ends a sentence at `cf. ADR-0065`,
+ * because it cannot tell a proper noun from a fresh sentence.
+ * `sentencesOf` uses this answer to stitch the two fragments back.
+ *
+ * Only the passed list is consulted, not `sentence-splitter`'s own English defaults.
+ * So an English look-alike (`Al.`, `No.`, `Co.`, `St.`) does not swallow a real sentence break,
+ * and `0.2.0.`, in no list, still splits.
  */
 function endsWithAbbreviation(text: string, abbreviations: readonly string[]): boolean {
   const trimmed = text.trimEnd();
@@ -224,33 +212,34 @@ function endsWithAbbreviation(text: string, abbreviations: readonly string[]): b
 }
 
 /**
- * A fragment that opens on punctuation SEMBR001 would call orphaned —
- * a closer `) ] »` or a clitic `: ; , ! ?` — belongs to the previous sentence:
- * the mark sat inside the parenthetical/quotation or after it (`« … ».`, `« … » !`, `(…) ;`).
+ * Matches the orphan punctuation a fragment opens on, which belongs to the previous sentence:
+ * a closer `) ] »` or a clitic `: ; , ! ?`.
+ * The mark sat inside a parenthetical or a quotation, or after it (`« … ».`, `« … » !`, `(…) ;`).
+ *
  * French sets a space before `! ? ; :`, so the run tolerates spaces between marks.
- * Opening quotes are left out (`"Bonjour"` and `« … »` OPEN a fragment); `» La`,
- * with no mark after the space, keeps just the `»`.
+ * Opening quotes are left out, because `"Bonjour"` and `« … »` open a fragment.
+ * `» La`, with no mark after the space, gives back only the `»`.
  */
 const CLOSER = new RegExp(`^([${ORPHAN_PUNCTUATION}\\]](?:\\s*[${ORPHAN_PUNCTUATION}\\].…])*)(\\s*)`);
 
 /**
- * The sentences of `text`, with three seams stitched so a line the formatter emits is a line the
- * rule accepts: - a split after a known abbreviation (`extra` adds to
- * {@link DEFAULT_ABBREVIATIONS}); - a split that falls inside one of `unbreakable`; - a closer or
- * clitic (`) ] » : ; , ! ?`) pulled back onto the sentence before it; - a standalone punctuation
- * node folded onto the sentence before it.
+ * Splits `text` into sentences, then stitches four seams.
+ * The stitching makes a line the formatter emits a line the rule accepts.
+ * A seam is:
  *
- * Each node keeps `sentence-splitter`'s shape — `type`, `raw`, and a `range` addressing `text` —
- * so a merged sentence reads exactly as an original.
+ * - a split after a known abbreviation;
+ * - a split inside one of `unbreakable`;
+ * - a closer or clitic (`) ] » : ; , ! ?`), pulled back onto the previous sentence;
+ * - a standalone punctuation node, folded onto the previous sentence.
  *
- * **`unbreakable` is the notation's, so the notation passes it.**
- * These are the spans a sentence boundary may not fall inside —
- * an emphasis or strong span in Markdown,
- * where a split would leave a delimiter unclosed on either line.
- * This function read them itself once, by parsing the text as Markdown,
- * which is the one thing the core must not know how to do.
- * Required and not defaulted, for the reason `extra` is:
- * a silent `[]` is a host forgetting to answer, and what it buys is a break the rule then reports.
+ * `extra` adds to {@link DEFAULT_ABBREVIATIONS}.
+ * Each node keeps `sentence-splitter`'s shape: `type`, `raw`, and a `range` addressing `text`.
+ *
+ * `unbreakable` lists the spans a sentence boundary must not fall inside.
+ * The notation knows them, so the host passes them: see `Dialect.unbreakable` in `./geometry.ts`.
+ * It is required, as `extra` is.
+ * A default of `[]` would hide a host that forgot to answer,
+ * and the result would be a break the rule then reports.
  */
 export function sentencesOf(text: string, extra: readonly string[], unbreakable: readonly Span[]): Sentence[] {
   const known = [...DEFAULT_ABBREVIATIONS, ...extra];
@@ -264,11 +253,10 @@ export function sentencesOf(text: string, extra: readonly string[], unbreakable:
   const merged: Sentence[] = [];
   for (const node of splitSentences(text, abbrOptions(known))) {
     if (node.type !== 'Sentence') {
-      // Whitespace between sentences is the line break to come, dropped safely.
-      // But `sentence-splitter` also emits a lone `!`/`?` between sentences as a
-      // standalone node — not whitespace, and dropping it would lose the mark
-      // from the output. Fold it onto the previous sentence (SEMBR001 says orphan
-      // punctuation belongs to the line before), whitespace in the gap included.
+      // Whitespace between sentences becomes the line break, so it is dropped.
+      // `sentence-splitter` also emits a lone `!` or `?` between sentences as a standalone node.
+      // Dropping that one would lose the mark, so it is folded onto the previous sentence,
+      // with the whitespace in the gap. `SEMBR001` puts orphan punctuation on the line before.
       const previous = merged.at(-1);
       if (previous && node.raw.trim() !== '') extend(previous, node.range[1]);
       continue;
@@ -291,17 +279,15 @@ export function sentencesOf(text: string, extra: readonly string[], unbreakable:
 }
 
 /**
- * The mid-line sentence ends in `masked`:
- * one `{ end, gap }` per place a sentence closes and another follows on the same line —
- * `end` the offset just past it, `gap` the whitespace before the next.
- * This is the boundary SEMBR003 reports and the one the formatter's self-check refuses to emit;
- * sharing it keeps the rule and the formatter reading a mid-line end the same way, by construction.
+ * Finds the mid-line sentence ends in `masked`:
+ * each place where a sentence closes and another follows on the same line.
+ * `SEMBR003` reports this boundary, and `wouldResplit` in `./geometry.ts` refuses to emit it.
+ * Both call this function, so they read a mid-line end the same way.
  *
- * **`extra` is required, and has no default on purpose.**
- * A default would make "split a sentence without consulting the configuration" a legal silent call
- * on the seam that exists to keep the rule and the formatter in step,
- * and the cost of taking it is a tree rewritten differently from what the rule reports.
- * Omitted, the spread throws.
+ * `extra` is required and has no default.
+ * A default would let a caller split sentences without consulting the configuration,
+ * and the tree would be rewritten differently from what the rule reports.
+ * Omitted, the spread in `sentencesOf` throws.
  * Pass `[]` where nothing is configured.
  */
 export function midLineEnds(masked: string, extra: readonly string[], unbreakable: readonly Span[]): MidLineEnd[] {

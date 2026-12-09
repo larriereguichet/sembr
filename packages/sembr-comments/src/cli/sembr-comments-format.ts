@@ -1,24 +1,16 @@
 #!/usr/bin/env node
 /**
- * Reflow the prose of every block comment in the files given, and write them back.
+ * Reflows the prose of every block comment in the files given, and writes them back.
  *
- * The shape is `sembr-format`'s on purpose — a list of paths, a `--width`,
- * one line of report per file, and a refusal rather than a bad write —
- * because a repository that has one of these already has the habit:
- * `tubes-fleet`'s `format:sembr` is a bin over a file list, and this drops beside it.
+ * It takes the same arguments as `sembr-format`: a list of paths and a `--width`.
+ * It prints one line of report per file.
  *
- * **A refusal is the point.**
- * `sembr-format` compares two renders and declines to write when they differ;
- * a comment has no render, so the check here is that the words are the same before and after.
- * If they are not, the file is left exactly as it was and the run fails.
- * Nothing in this package is worth a corrupted source file.
+ * A file is refused, and left as it was, when the reflow would change its words.
+ * `sembr-format` compares two renders for this; a comment has no render, so the words are compared.
  *
- * **The width is a flag and not yet read from anywhere.**
- * The coherent source for a repository formatted by Biome is its `formatter.lineWidth`,
- * which means walking `biome.json`/`biome.jsonc` and its `extends` the way the Markdown side walks
- * markdownlint's own files — a second config reader,
- * and the Markdown one took two review rounds to get right.
- * Until then, state the width.
+ * The width comes from the flag only.
+ * Reading it from Biome's `formatter.lineWidth` would need a reader for `biome.json` and its
+ * `extends`, which does not exist yet.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -76,16 +68,10 @@ for (const path of positionals) {
     console.log(`${path}: ${ranges.length} comments, unchanged, ${residue(source)} over ${width}`);
     continue;
   }
-  // The render check's stand-in, and the reason a wrong lexer cannot quietly rewrite code:
-  // a mangled regex keeps its words, but it would not keep them *in a comment* — so the
-  // comparison is over the whole file and not over the ranges.
-  //
-  // **No test reaches this branch, and that is in its nature.** Removing the comparison
-  // leaves all 39 tests green, because the only input that trips it is one the reflow or
-  // the lexer gets wrong, and an example of that is a bug to fix rather than a fixture to
-  // keep. What *is* tested is the detector: `docblock.test.ts` drops one word from a run
-  // and five assertions fail. So this line is wiring over a tested part, and the wiring is
-  // what nothing holds.
+  // The comparison covers the whole file, not only the comments.
+  // If the lexer mistook code for a comment, the changed code shows up here.
+  // No test reaches this branch: only a bug in the reflow or the lexer can trip it.
+  // `docblock.test.ts` tests `words` itself.
   if (words(reflowed).join('\u0000') !== words(source).join('\u0000')) {
     console.error(`sembr-comments-format: ${path} refused — the reflow would change its words`);
     refused++;
@@ -93,9 +79,7 @@ for (const path of positionals) {
   }
   changed++;
   const lines = (text: string) => text.split(/\r\n|\r|\n/).length;
-  // The residue is printed on every run, not only when it is non-zero: a number that
-  // appears solely on failure is one a reader stops expecting, and `sembr-format` prints
-  // its own the same way.
+  // Print the residue even when it is zero, as `sembr-format` does.
   console.log(
     `${path}: ${ranges.length} comments, ${lines(source)} → ${lines(reflowed)} lines, ` +
       `${residue(source)} → ${residue(reflowed)} over ${width}`,

@@ -1,20 +1,19 @@
+/**
+ * Runs this package's rules over a string, for the tests.
+ *
+ * How a rule is switched on for a test is stated here and nowhere else:
+ * a `default: false` sibling, a parser option, `noInlineConfig`.
+ * Otherwise the test files drift on what they measure.
+ *
+ * This file lives under `src/fixtures/` for the reason `./sandbox.ts` states.
+ */
+
 import { applyFixes } from 'markdownlint';
 import { lint } from 'markdownlint/promise';
 import { EVERY_RULE } from '../markdownlint/report.ts';
 import rules from '../markdownlint/rules.ts';
 
-/**
- * Running this package's rules over a string:
- * the one home for how a rule is switched on for a test.
- * Another `default: false` sibling, a parser option, `noInlineConfig` —
- * each is stated here and nowhere else, or the test files drift on what they are measuring.
- *
- * Lives under `src/fixtures/` for the reason [`sandbox.ts`](sandbox.ts) states:
- * this directory is the one `package.json`'s `files` excludes wholesale,
- * so a helper named anything else under `src` would ship.
- */
-
-/** Run one rule over a document and return what it reported. */
+/** Runs one rule over a document and returns what it reported. */
 export async function check(rule: string, markdown: string, config: Record<string, unknown> = {}) {
   const results = await lint({
     strings: { doc: markdown },
@@ -24,29 +23,27 @@ export async function check(rule: string, markdown: string, config: Record<strin
   return results.doc;
 }
 
-/** Run one rule and apply every fix it offers, as `--fix` would. */
+/** Runs one rule and applies every fix it offers, as `--fix` would. */
 export async function fix(rule: string, markdown: string) {
   return applyFixes(markdown, await check(rule, markdown));
 }
 
 /**
- * What the rules that **enforce** the practice report: the lockstep configuration.
+ * Returns what the enforcing rules report on `markdown`, under the lockstep configuration.
  *
- * The default `sembr` switch and no per-test abbreviations,
- * because that is the configuration a divergence between the formatter and
- * the rules would slip through.
- * **Every enforcing rule, `SEMBR002` included**,
- * which the formatter satisfies since it applies that rule's own substitution.
- * `SEMBR005` is absent by its own tag, which is the point of that tag.
+ * It uses the default `sembr` tag and no per-test abbreviations.
+ * That is the configuration a divergence between the formatter and the rules would slip through.
+ * The tag covers every enforcing rule, `SEMBR002` included:
+ * the formatter satisfies that rule because it applies the rule's own substitution.
+ * `SEMBR005` does not carry the tag, so it is absent.
  *
- * `style` states the doctrine the document was written under,
- * and is needed wherever the formatter packed: linted under the default doctrine,
- * a packed document reports every packed line,
- * so leaving it out makes a lockstep assertion measure the test rather than the tool.
- * Spread **after** the tag, which is the order markdownlint settles —
- * a tag is a configuration key like a name or an alias, and the last spelling wins,
- * so a `sembr` placed after a rule's own object would overwrite it and
- * silently restore the default.
+ * `style` states the doctrine the document was written under.
+ * It is needed wherever the formatter packed: linted under the default doctrine,
+ * a packed document reports every packed line.
+ *
+ * `SEMBR003` is spread after the tag, because of the order in which markdownlint settles keys.
+ * A tag is a configuration key like a name or an alias, and the last spelling wins.
+ * A `sembr` placed after the rule's own object would overwrite it and restore the default.
  */
 export async function enforcing(markdown: string, style?: string) {
   const results = await lint({
@@ -58,12 +55,12 @@ export async function enforcing(markdown: string, style?: string) {
 }
 
 /**
- * How many times each rule this package ships fires, by identifier.
+ * Counts how many times each rule of this package fires, by identifier.
  *
- * **The rule set is `EVERY_RULE`, which `report.ts` derives from `rules`**,
- * so a rule added later is counted here without an edit.
- * Named by tag instead, these totals stop being totals the moment a rule carries a third tag —
- * silently, since a `toEqual` over a smaller set still passes.
+ * The rule set is `EVERY_RULE`, which `report.ts` derives from `rules`,
+ * so a rule added later is counted without an edit here.
+ * Named by tag, the totals would miss any rule that carries a third tag.
+ * Nothing would fail, since a `toEqual` over a smaller set still passes.
  */
 export async function tally(markdown: string) {
   const results = await lint({ strings: { doc: markdown }, customRules: rules, config: EVERY_RULE });

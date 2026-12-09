@@ -34,11 +34,10 @@ describe('report', () => {
   });
 
   /**
-   * The reason this lives in the package at all.
-   * A consumer who turns a rule off cannot measure its own gap:
+   * A consumer who turns a rule off cannot measure its own gap with the CLI:
    * `markdownlint-cli2` merges the directory's configuration into whatever `--config`
    * passes, and the `false` wins.
-   * Reading the rules through the library instead is what makes the number obtainable.
+   * Reading the rules through the library makes the number obtainable.
    */
   it('counts a rule the directory configuration disables', async () => {
     const { paths } = withFiles({
@@ -65,11 +64,11 @@ describe('report', () => {
 /**
  * A document that disables the rule inside itself.
  *
- * `lint()` takes no configuration from the filesystem, which is what the module exists for,
- * but it honours configuration written in the document —
+ * `lint()` takes no configuration from the filesystem,
+ * but it honours configuration written in the document:
  * `markdownlint-configure-file`, `markdownlint-disable`, `markdownlint-disable-line`.
- * A repository that turned a rule off at the top of a file would read the same zero the CLI gives
- * it, under a tool whose whole claim is that it answers past the configuration.
+ * The report counts past those too.
+ * Otherwise a file that turned a rule off at its top would read the same zero the CLI gives it.
  */
 describe('report, past an inline directive', () => {
   const OFFENDING = 'Une phrase. Une autre sur la même ligne.\n';
@@ -99,10 +98,8 @@ describe('report, past an inline directive', () => {
 /**
  * A report is read next to the last one, so two runs over one list have to answer alike.
  *
- * `lint()` reads the files concurrently and keys its answer in completion order:
- * asserting the result object's own order failed one run in three on two files,
- * which is how this was found.
- * The rows follow the argument list instead.
+ * `lint()` reads the files concurrently and keys its answer in completion order.
+ * So the rows follow the argument list, not the order of the result object.
  */
 describe('report, as a stable document', () => {
   const MANY = Object.fromEntries(

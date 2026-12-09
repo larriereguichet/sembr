@@ -1,19 +1,16 @@
 #!/usr/bin/env node
 /**
- * `sembr-report file…` — how many times each rule would fire, per file.
+ * `sembr-report file…` prints how many times each rule would fire, per file.
  *
- * A report, not a gate: it exits 0 even when it finds something.
- * Gating is what markdownlint already does,
- * and the number this prints is the one you want precisely when you have turned a
- * rule off (see `report.ts`).
+ * It is a report and not a gate: it exits 0 even when it finds something.
+ * markdownlint already gates.
+ * This count is for a rule you have turned off (see `../markdownlint/report.ts`).
  *
- * It exits 1 on the three things that are not a finding: no argument,
+ * It exits 1 in three cases that are not findings: no argument,
  * `markdownlint` absent, and a path it cannot read.
- * That last one is **all or nothing** — `lint()` rejects on the first unreadable path,
- * so nothing is printed for the readable ones;
- * a shell glob that matched a directory takes the whole run with it.
- *
- * A thin bin around `report`, the way `sembr-format` is one around `format`.
+ * The last is all or nothing: `lint()` rejects on the first unreadable path,
+ * so nothing is printed for the readable ones.
+ * A shell glob that matches a directory fails the whole run.
  */
 const USAGE = 'sembr-report file… — how many times each rule would fire, per file';
 
@@ -24,12 +21,14 @@ if (files.length === 0 || files.some((a) => a === '-h' || a === '--help')) {
 }
 
 /**
- * `report.ts` imported here, not at the top: it imports `markdownlint`,
- * an **optional** peer dependency, and a static import fails at link time —
- * before any line of this file runs, so no `catch` of ours could see it.
- * A consumer with only `markdownlint-cli2`, under pnpm's strict layout,
- * cannot resolve the transitive copy;
- * without this they got Node's `ERR_MODULE_NOT_FOUND` and no hint of what to install.
+ * `report.ts` is imported dynamically because it imports `markdownlint`,
+ * an optional peer dependency.
+ * A static import fails at link time, before any line of this file runs,
+ * so no `catch` here could handle it.
+ *
+ * A consumer with only `markdownlint-cli2` cannot resolve the transitive copy
+ * under pnpm's strict layout.
+ * The `catch` replaces Node's `ERR_MODULE_NOT_FOUND` with the name of the package to install.
  */
 const { report } = await import('../markdownlint/report.ts').catch((error) => {
   const missing = error?.code === 'ERR_MODULE_NOT_FOUND';

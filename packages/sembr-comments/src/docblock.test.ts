@@ -1,16 +1,11 @@
 /**
- * **The two invariants, and then the geometry.**
+ * Tests the two invariants of a comment reflow first, then where the lines land.
  *
- * A Markdown reflow is checked against a render: change the bytes, render both,
- * and any difference condemns the edit.
- * A comment has no render, so the checks here are the substitute,
- * and they are the reason to trust the thing at all —
- * every other test in this file is about where a line lands,
- * which matters less than never corrupting a file.
+ * A Markdown reflow is checked against a render.
+ * A comment has no render.
+ * So these tests check that the words stay the same and that non-prose lines stay byte-identical.
  *
- * The corpus is this package's own sources,
- * which is the only corpus it can read without reaching outside itself,
- * and is real prose written before the tool existed.
+ * The corpus is the sources of this package: real prose, and all a test here can read.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -19,7 +14,7 @@ import { type CommentRange, overLong, reflowComments, reflowDocblock, words } fr
 
 const block = (...lines: string[]) => lines.join('\n');
 
-/** Every `.ts` of this package, as text: prose written without the tool in mind. */
+/** Every `.ts` file of this package, as text. */
 const ownSources = () =>
   readdirSync(new URL('.', import.meta.url))
     .filter((name) => name.endsWith('.ts'))
@@ -62,11 +57,8 @@ describe('what a reflow may never do', () => {
 
 describe('the residue it could not shorten', () => {
   /**
-   * The counterpart of `sembr-format`'s `overLong`, and the reason it exists here too:
-   * a reflow that cannot bring a line under the width must *say so*.
-   * `wrap` emits a sentence unbroken when every candidate break is one a rule would flag,
-   * so a long line is a legitimate output —
-   * and an invisible one is how a pass gets called a success while it adds ten of them.
+   * The engine leaves a sentence unbroken when a rule would flag every break it could choose.
+   * A long line is then correct output, so the reflow has to count the ones it leaves.
    */
   it('counts the comment lines past the ceiling, and nothing else', () => {
     const source = [
@@ -156,13 +148,9 @@ describe('where the break lands', () => {
 });
 
 /**
- * The ranges of this file's own test fixtures, found the crude way — on purpose.
- *
- * Every string here is a comment the test wrote itself,
- * so where it starts is known and nothing has to be lexed.
- * The real question, which lexer finds a comment in a source file without mistaking a regex or a
- * template literal for one, is open and documented in the README;
- * a test that answered it here would be answering it twice.
+ * Finds the comments of a fixture with a pattern, without a parser.
+ * Each fixture here is a comment the test wrote, so its start is known.
+ * `sources.test.ts` tests the real lexer.
  */
 function docblocksOf(source: string): CommentRange[] {
   const ranges: CommentRange[] = [];

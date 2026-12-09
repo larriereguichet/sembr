@@ -9,10 +9,9 @@ import { format } from './markdown/reflow.ts';
 const CEILINGS = [100, 120];
 
 /**
- * The lines a ceiling and `minLine` apply to: prose, which a blank line and a heading are not.
- * One definition, because the two reference texts measure the same claim — stated twice,
- * a fixture growing a construct the filter must skip would silently leave the two measuring
- * different sets, both green.
+ * The prose lines of a text: those that are neither blank nor a heading.
+ * A ceiling and `minLine` apply to these lines only.
+ * Both reference texts share this one filter, so they always measure the same set.
  */
 const prose = (text: string) => text.split('\n').filter((line: string) => line.trim() !== '' && !line.startsWith('#'));
 
@@ -42,8 +41,7 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('reflows a body between a thematic break and a later one', async () => {
-    // Leading `---` + a blank line is a rule, not front matter: the block must
-    // still break into sentences.
+    // A leading `---` followed by a blank line is a thematic break, not front matter.
     expect(await lockstep('---\n\nChapitre un. Du texte ici.\n\n---\n\nChapitre deux. Encore.')).toContain(
       'Chapitre un.\nDu texte ici.',
     );
@@ -90,8 +88,8 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('keeps a numbered clause off the start of a line, without escaping', async () => {
-    // `d'étape 1.` must not wrap so `1.` opens a line (an ordered list) — and it
-    // is glued, not escaped: `1\.` would read as its own sentence to SEMBR003.
+    // `1.` must not open a line, where it would start an ordered list.
+    // It is glued, not escaped: `SEMBR003` would read `1\.` as a sentence of its own.
     const out = await lockstep(
       'Le cross-mapping artificiel du test se règle à l’étape 1. Ensuite une autre ' +
         'phrase bien distincte vient conclure le paragraphe proprement.',
@@ -101,8 +99,8 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('keeps an abbreviation before a proper noun on one line, default config', async () => {
-    // `cf. ADR-0065` must not split — and with no per-test abbreviations, proving
-    // the formatter and the rule share the same default list.
+    // No abbreviation is configured here, so this also pins that the formatter and the rule
+    // share the same default list.
     const out = await lockstep('Le transcode est servi par Caddy, cf. ADR-0065 pour le détail.');
     expect(out).not.toMatch(/cf\.\s*$/m);
   });
@@ -144,8 +142,9 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('never breaks inside an emphasis span wider than the wrap width', async () => {
-    // The span is >88 columns and holds a `?`; wrapping inside it would strand
-    // its opening `**` and SEMBR003 would flag the re-exposed boundary.
+    // The span is over 88 columns and holds a `?`.
+    // A break inside it would strand its opening `**`,
+    // and SEMBR003 would flag the exposed boundary.
     const out = await lockstep(
       '**Le port 443 est-il vraiment ouvert sur cette machine précise ? La couture ' +
         'k8s tranche enfin la question ici.** On vérifie ensuite le reste.',
@@ -154,14 +153,13 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   /**
-   * **And breaks inside one when no sentence ends in it**,
-   * which is the other half of the same condition.
-   * The test above is the control: a span holding a sentence end stays whole,
-   * because a break there leaves an unclosed delimiter on the line and the shared splitter cannot
-   * see the span, so `SEMBR003` flags the re-exposed boundary.
-   * Holding none, the interior is ordinary prose to the splitter and to the column alike —
-   * and a break at the contact of a delimiter is impossible rather than guarded against,
-   * there being no space between `**` and its word.
+   * The control is 'never breaks inside an emphasis span wider than the wrap width'.
+   * A span holding a sentence end stays whole.
+   * A break there leaves an unclosed delimiter on the line,
+   * the shared splitter cannot see the span, and `SEMBR003` flags the exposed boundary.
+   *
+   * A span holding no sentence end is ordinary prose to the splitter and to the column.
+   * No break can fall between `**` and its word, because no space separates them.
    */
   it('breaks inside an emphasis span too wide to fit, when no sentence ends in it', async () => {
     const source =
@@ -175,15 +173,13 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   /**
-   * **The sentence end that is only one in context**,
-   * and the defect that moved this decision out of `mask`.
-   * A span ending on `?` or `!` holds one sentence when the fragment is measured alone and a
-   * mid-block boundary when it is read in the document: the splitter cut after the `?`,
-   * the closing `**` opened the next unit, and the span rendered as literal asterisks.
+   * A span ending on `?` or `!` holds one sentence when the fragment is measured alone.
+   * Read in the document, the same mark is a mid-block boundary.
+   * A splitter that cuts after it leaves the closing `**` to open the next unit,
+   * and the span renders as literal asterisks.
    *
-   * Which is why the geometry layer decides this and the meaning layer does not.
-   * `mask` hides the span whole, so `sentencesOf` reads the atom it always read,
-   * and no predicate has to guess what the splitter will do with a fragment it never sees.
+   * So the geometry layer decides this, not the meaning layer.
+   * `mask` hides the span whole and `sentencesOf` reads it as one atom.
    */
   it.each([
     ['?', '**Is this a continuous proposition long enough to pass the chosen width?** Yes, a tail.'],
@@ -196,11 +192,9 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   /**
-   * **A run of spaces inside a span makes empty pieces,
-   * and an empty piece is whitespace at the end of a line.**
-   * The top-level tokenising drops them; the span split did not,
-   * so two spaces left a trailing space the formatter had introduced, and three left two —
-   * a hard break, so the render moved and the file was refused where before it reflowed.
+   * A run of spaces inside a span splits into empty pieces,
+   * and an empty piece is whitespace at the end of a line.
+   * Two trailing spaces are a hard break, which changes the render.
    */
   it('drops the empty pieces a run of spaces inside a wide span would make', () => {
     const source = `**${'Un deux trois quatre cinq six   sept huit neuf dix onze douze treize quatorze'}**`;
@@ -210,13 +204,12 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   /**
-   * **`=` alone on a line makes a setext heading of the line before it**,
-   * which is a render change the block-marker gluing exists to prevent — and it knew `-`,
-   * the same character's level-two form, but not `=`.
+   * A `=` alone on a line makes a setext heading of the line before it, which changes the render.
+   * The block-marker gluing prevents it for `=` as it does for `-`, the level-two form.
    *
-   * Found by review on the emphasis change, and older than it:
-   * a `=` only lands alone when the tokens either side are atoms wide enough to take their own
-   * lines, which this case builds out of a tag and a link.
+   * A `=` lands alone only when the tokens on either side are atoms wide
+   * enough to take their own lines.
+   * This case builds them from a tag and a link.
    */
   it('never leaves a lone "=" to underline the line above it', () => {
     const source = '<span data-a="b : c">x</span> = [texte](http://x.example) et la suite du texte ici.';
@@ -251,12 +244,10 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   /**
-   * The marker guard allowed one `>`,
-   * so a nested alert was not recognised and its marker was joined to the
-   * body — destroying the alert.
-   * micromark implements no alert extension,
-   * so it reads the marker as ordinary text and the render check sees nothing:
-   * this is the one damage that guard exists to prevent, and the file was written.
+   * The marker guard recognises any depth of `>`.
+   * Otherwise a nested alert's marker is joined to its body, which destroys the alert.
+   * micromark implements no alert extension and reads the marker as ordinary text,
+   * so the render check cannot see that damage.
    */
   it('keeps a nested alert marker alone on its line', async () => {
     const out = await lockstep('> > [!NOTE]\n> > Du texte dans une note imbriquée. Et la suite.');
@@ -275,8 +266,9 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('keeps a number ending a list-item continuation line, not a phantom bullet', async () => {
-    // A continuation line opening `403. …` or `2023) …` is prose: an ordered list
-    // cannot interrupt a paragraph, so stripping it as a bullet drops the number.
+    // A continuation line opening `403. …` or `2023) …` is prose:
+    // an ordered list cannot interrupt a paragraph.
+    // Stripping it as a bullet would drop the number.
     const out = await lockstep(
       '- Un service exposé publiquement sans le tunnel actif renvoie une erreur →\n' +
         '  403. La suite du raisonnement occupe encore un bon bout de la phrase ici.',
@@ -286,16 +278,16 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('pulls a closing » and its trailing stop onto the sentence, no orphan dot', async () => {
-    // `« … ».` splits to a `».` fragment the closer must swallow whole, or a lone
-    // `.` is stranded on its own line and the render gains a space before it.
+    // `« … ».` splits to a `».` fragment that the closer must swallow whole.
+    // Otherwise a lone `.` is stranded on its own line and the render gains a space before it.
     const out = await lockstep("On veut « traduire ce qu'on régénère ». La phrase suivante arrive ici.");
     expect(render(out)).not.toContain(' . ');
     for (const line of out.split('\n')) expect(line.trimStart()).not.toMatch(/^[».]/);
   });
 
   it('never opens a wrapped line on a closing » carried past the width', async () => {
-    // Long enough that the wrap must break, with the quote closing right at the
-    // seam: `».` must ride back, never open the continuation line (SEMBR001).
+    // The wrap must break, and the quote closes right at the seam.
+    // `».` must ride back and never open the continuation line (SEMBR001).
     const out = await lockstep(
       '- Le petit outil maison réutilise la bibliothèque interne déjà en place, si le service' +
         " externe ne couvre pas le cas « traduire un sous-titre qu'on vient de régénérer ».",
@@ -304,8 +296,9 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('stops wrapping a sentence when a clause break would expose an interior boundary', async () => {
-    // The parenthetical holds a `?`; wrapped, a line would start `vidéo ?)` and the
-    // rule reads it as a whole question. The sentence is emitted unbroken instead.
+    // The parenthetical holds a `?`.
+    // Wrapped, a line would start `vidéo ?)` and the rule would read it as a whole question.
+    // So the sentence is emitted unbroken.
     const out = await lockstep(
       '- **Gate** (le sous-titre récupéré appartient-il bien à la vidéo ?) puis un contrôle' +
         ' de synchronisation vient ensuite confirmer que tout est correct ici maintenant.',
@@ -322,24 +315,26 @@ describe('format — reflow to semantic line breaks', () => {
   });
 
   it('carries a French-spaced mark after a closer, never onto its own line', async () => {
-    // `« … » !` sets a space before the `!` (French typography); the closer must
-    // still swallow it, or the `!` is stranded on a line (SEMBR001).
+    // French typography sets a space before the `!` in `« … » !`.
+    // The closer must still swallow it, or the `!` is stranded on a line (SEMBR001).
     const out = await lockstep('Il a dit « Wha ? » ! La conversation reprend juste après ici.');
     for (const line of out.split('\n')) expect(line.trimStart()).not.toMatch(/^[!»]/);
   });
 
   it('copies unclosed front matter verbatim instead of merging the keys as prose', async () => {
-    // micromark has no front-matter extension here, so an opener with no closing
-    // `---` reads as a paragraph; reflowing it would merge separate keys onto one
-    // line — broken YAML the render check cannot see. The keys stay untouched.
+    // micromark has no front-matter extension here,
+    // so an opener with no closing `---` reads as a paragraph.
+    // Reflowing it would merge separate keys onto one line:
+    // broken YAML that the render check cannot see.
     const out = await lockstep('---\ntitle: Hello World\nauthor: Jane Doe\n\nLe corps. Deux phrases.');
     expect(out).toContain('title: Hello World\nauthor: Jane Doe');
     expect(out).toContain('Le corps.\nDeux phrases.');
   });
 
   it('restores emphasis nested inside a link, not a leaked placeholder', async () => {
-    // Emphasis is masked before the link around it, so the link atom holds the
-    // emphasis placeholder; a single restore pass would leak a private-use char.
+    // Emphasis is masked before the link around it,
+    // so the link atom holds the emphasis placeholder.
+    // A single restore pass would leak a private-use character.
     const out = await lockstep('Voir [**gras** ici](http://x) pour comprendre la suite du propos.');
     expect(render(out)).toContain('<strong>gras</strong>');
     expect(out).not.toMatch(/[]/);
@@ -368,10 +363,9 @@ describe('format — reflow to semantic line breaks', () => {
   it('does not drop a standalone punctuation mark between two sentences', async () => {
     const out = await lockstep('Il crie très fort. ! et la foule lui répond aussitôt en écho ici.');
     expect(render(out)).toContain('!');
-    // The mark survives, glued to the sentence before it — and the space that holds it
-    // there is now U+202F, because the formatter applies `SEMBR002`'s substitution and
-    // the rule reports that space too. Asserted with the escape: `/fort\. !/` passed
-    // only while the two tools disagreed about it.
+    // The mark stays glued to the sentence before it.
+    // The space holding it there is U+202F,
+    // because the formatter applies `SEMBR002`'s substitution.
     expect(out).toMatch(/fort\.\u202f!/);
   });
 
@@ -383,15 +377,13 @@ describe('format — reflow to semantic line breaks', () => {
 });
 
 /**
- * The geometry governs every break this formatter makes,
- * and until these tests the width was read from `process.env` at module load —
- * so the 308 lines above all exercised one value, and no test could have varied it.
- * It is the axis most worth covering: measured over 42 documents at width 120,
- * moving the other knob alone took breaks landing on a clause boundary from 48 % to 67 %.
+ * The width and `minLine` govern every break the formatter makes,
+ * so each test here varies one of them.
  */
 describe('the width and the minimum line are arguments, not an environment', () => {
-  // A comma at roughly 70 characters: reachable by the backwards hunt at width 88 while
-  // `minLine` is under 70, out of reach above it, and irrelevant at a width that fits.
+  // A comma at roughly 70 characters.
+  // At width 88 the backwards hunt reaches it while `minLine` is under 70, and not above that.
+  // At a width that holds the whole sentence it does not matter.
   const sentence = `${'mot '.repeat(15)}virgule, ${'suite '.repeat(8)}fin.`;
 
   it('breaks a sentence the width cannot hold', () => {
@@ -403,15 +395,10 @@ describe('the width and the minimum line are arguments, not an environment', () 
   });
 
   /**
-   * **A sentence-final mark is a boundary, and `!` and `?` were missing from the set.**
-   * The formatter's own regex held `.;:,—»)` only,
-   * so a wrap inside a sentence carrying an exclamation or a question — a quotation,
-   * a parenthetical — passed it over and filled to the column instead.
-   * Nothing caught it: `emit` splits per sentence,
-   * so the marks appear mid-sentence rarely enough that 137 tests stayed green
-   * when the set was widened.
-   * Measured over 42 documents at width 120:
-   * lines ending on a function word fell from 55 to 40, and lines over the limit from 18 to 17.
+   * A sentence-final mark is a boundary, so `!` and `?` belong to the set beside `.;:,—»)`.
+   * `emit` splits per sentence,
+   * so these marks appear mid-sentence only in a quotation or a parenthetical.
+   * A wrap that ignored them there would fill to the column.
    */
   it.each([['!'], ['?'], ['.'], [';'], [',']])('breaks on a boundary ending in %s', (mark) => {
     const sentence = `${'mot '.repeat(10)}fin${mark} ${'suite '.repeat(10)}bout.`;
@@ -435,18 +422,15 @@ describe('the width and the minimum line are arguments, not an environment', () 
   });
 
   /**
-   * The minimal strand, in its two shapes.
-   * Filling to the width leaves the last word alone, so the cut has to move —
-   * and where it moves to is the whole question.
+   * Filling to the width can leave the last word alone on its line, so the cut has to move.
    *
-   * With a clause boundary the forward pass had already spent, the repair takes it:
-   * the floor exists to stop an early boundary making an orphan *head*,
-   * and it is lifted here because a stranded tail is the worse of the two.
-   * With no boundary anywhere there is nothing to move to,
-   * and refilling the two lines evenly is a break chosen by the column,
-   * which this formatter takes as a last resort — not because the spec forbids it,
-   * item 6 permitting one to satisfy a length constraint,
-   * but because a boundary carries meaning and a column carries none.
+   * When an earlier clause boundary exists, the repair takes it, even below `minLine`.
+   * The floor stops an early boundary making an orphan head,
+   * and a stranded tail is worse than that.
+   *
+   * When no boundary exists, the repair refills the two lines evenly.
+   * The column chooses that break, so the formatter takes it only as a last resort.
+   * Item 6 of the specification permits it.
    */
   it('takes a boundary below the floor rather than leaving the last word alone', () => {
     const lines = format(`court, ${'motmotmot '.repeat(3)}fin.`, { width: 40 }).split('\n');
@@ -456,15 +440,14 @@ describe('the width and the minimum line are arguments, not an environment', () 
   });
 
   /**
-   * **Both sides of the repair's cut are bounded, and each needs its own test** —
-   * the licence fixture cannot provide them, because it always has a late boundary to take,
-   * so it reported every line inside the ceiling while this sentence did not.
+   * Both sides of the repair's cut are bounded.
+   * The licence fixture cannot show it, because it always has a late boundary to take.
    *
-   * One early comma and nothing else, at 118 columns.
-   * Taking that comma gives a head of 9 and a tail of 108: past a 100-column ceiling,
-   * and shorter at the head than the 21-column strand the repair set out to remove.
-   * Both measured before the bounds existed.
-   * So the comma is refused on two counts and a fill takes the break.
+   * This sentence is 118 columns with one early comma and no other boundary.
+   * Taking the comma gives a head of 9 and a tail of 108.
+   * The tail passes the 100-column ceiling,
+   * and the head is shorter than the 21-column strand the repair set out to remove.
+   * So the comma is refused on both counts and a fill takes the break.
    */
   it('refuses a boundary that overruns the width or beats the strand it replaces', () => {
     const sentence =
@@ -475,9 +458,8 @@ describe('the width and the minimum line are arguments, not an environment', () 
   });
 
   /**
-   * With no boundary anywhere, both remaining options are breaks the column chose —
-   * a stranded tail is the forward fill's remainder — so the one without an orphan wins,
-   * and `minLine` applies to both of its ends.
+   * With no boundary anywhere, the column chooses the break whether the tail is stranded or not.
+   * So the fill that leaves no orphan wins, and `minLine` applies to both of its ends.
    */
   it('fills to leave no orphan when no boundary can hold the break', () => {
     const lines = format(`${'motmotmot '.repeat(12)}fin.`, { width: 100 }).split('\n');
@@ -485,13 +467,13 @@ describe('the width and the minimum line are arguments, not an environment', () 
     expect(lines.map((line: string) => line.length)).toEqual([89, 34]);
   });
 
-  /** And where there is room for neither end, the strand stands: three bad options. */
+  /** Where there is room for neither end, the strand stands. */
   it('leaves the strand when the sentence is too short to re-cut', () => {
     const lines = format(`${'motmotmot '.repeat(4)}fin.`, { width: 40 }).split('\n');
     expect(lines.map((line: string) => line.length)).toEqual([39, 4]);
   });
 
-  /** SemBr rule 2 holds at every width, which is what makes a width safe to change. */
+  /** SemBr rule 2 holds at every width. */
   it('never changes the rendered document, whatever the width', () => {
     for (const width of [40, 72, 88, 120, 200]) {
       expect(render(format(sentence, { width }))).toBe(render(sentence));
@@ -502,43 +484,33 @@ describe('the width and the minimum line are arguments, not an environment', () 
 /**
  * The reference text: the MIT licence as a Markdown document, in `fixtures/licence.md`.
  *
- * It is the right material and not a convenience.
- * MIT's grant is **one sentence of some seventy words with eight comma-separated clauses**,
- * and it ships hard-wrapped at about 78 columns — six lines,
- * not one of them ending where the sentence turns.
- * That is the defect SemBr names, in a document nearly every repository already holds,
- * so the before/after here is the package's whole claim measured on real prose.
+ * MIT's grant is one sentence of some seventy words with eight comma-separated clauses.
+ * It ships hard-wrapped at about 78 columns: six lines,
+ * none of them ending where the sentence turns.
  *
- * The file holds the document and nothing else, no explanation of itself.
- * The other fixtures carry theirs in an HTML comment, which `htmlFlow` skips,
- * so a header costs them no finding either; what it would still move here is the line counts below.
+ * The file holds the document and no provenance header.
+ * The other fixtures carry theirs in an HTML comment, which `htmlFlow` skips.
+ * Here a header would still move the line counts these tests assert.
  *
- * It is also where the two open defects are measured:
- * both are asserted as the current output and not as the target,
- * so fixing either turns this red on purpose.
+ * A test that pins a known defect asserts the current output, not the target.
+ * Fixing the defect turns that test red on purpose.
  */
 describe('the reference text — the MIT licence, reflowed', () => {
   const licence = readFileSync(new URL('./fixtures/licence.md', import.meta.url), 'utf8');
 
   it.each(CEILINGS)('leaves the rendered licence identical at %i columns', (width) => {
-    // On a licence this is the check that counts: the words are the artefact, and a
-    // reflow that altered one would be a modified licence. The render comparison is
-    // what makes reformatting legal text safe at all.
+    // The words of a licence are the artefact:
+    // a reflow that altered one would be a modified licence.
     expect(render(format(licence, { width }))).toBe(render(licence));
   });
 
   /**
-   * **Nothing past the ceiling, and nothing under `minLine`.**
-   * The repair had the right to exceed the limit while its only alternatives were a stranded tail
-   * or a joined line, and it took that right 39 times over a 42-document corpus before the third
-   * preference existed — of which 30 lines carried internal punctuation,
-   * so they were not even the rewrite-this-sentence case.
-   * Filling when no boundary is available settles both,
-   * because the strand it replaces is a column-chosen break too.
+   * Nothing passes the ceiling, and nothing is under `minLine`.
+   * When no boundary is available the repair fills instead of exceeding the ceiling.
+   * The strand that the fill replaces is a break the column chose too.
    *
-   * What survives, and cannot be fixed here, is this licence's copyright sentence:
-   * 126 columns and not one comma, so wherever it breaks, the column chose.
-   * It is a sentence to rewrite, which is what `sembr-format`'s report is for.
+   * The licence's copyright sentence is 126 columns with no comma, so the column chooses its break.
+   * It is a sentence to rewrite, and `sembr-format`'s report points at such lines.
    */
   it.each(CEILINGS)('keeps every line inside %i columns and above the minimum', (width) => {
     const lines = prose(format(licence, { width }));
@@ -551,14 +523,12 @@ describe('the reference text — the MIT licence, reflowed', () => {
   });
 
   /**
-   * The before/after, as a number rather than a claim.
-   * The source breaks the grant five times, on `copy`, `deal`, `rights`, `sell` and `is`:
-   * **none** of them where the sentence turns.
-   * The reflow breaks it five times too — and every one lands on a clause boundary.
+   * The source breaks the grant five times, on `copy`, `deal`, `rights`, `sell` and `is`.
+   * None of those is where the sentence turns.
+   * The reflow breaks it five times too, each time on a clause boundary.
    *
-   * It landed two of four while the backwards hunt was bounded by a lookback of 30;
-   * the other two ended on `and` and `the`.
-   * Dropping that bound to `minLine` is what took it to five of five.
+   * The backwards hunt must reach back as far as `minLine` for this:
+   * a shorter lookback leaves some of these lines ending on `and` or `the`.
    */
   it('lands every grant break on a clause, where the source landed none', () => {
     const grant = (text: string) =>
@@ -574,47 +544,37 @@ describe('the reference text — the MIT licence, reflowed', () => {
   });
 
   it('reflows to fewer lines as the ceiling rises', () => {
-    // 20 source lines, every break at a column. Wider means fewer breaks, which is the
-    // whole reason a ceiling under the limit costs quality.
+    // 20 source lines, every break at a column. A wider ceiling means fewer breaks.
     const counts = CEILINGS.map((width) => format(licence, { width }).split('\n').length);
     expect(counts).toEqual([19, 17]);
   });
 
   /**
-   * The function-word tell, which `STYLE-GUIDE.md` specifies and no rule implements:
-   * a line ending on an article, a preposition or a conjunction broke mid-clause,
+   * The function-word tell, which `STYLE-GUIDE.md` specifies.
+   * A line ending on an article, a preposition or a conjunction broke mid-clause,
    * since no clause ends there.
-   * It is the half `SEMBR003` cannot see — that rule reads where a sentence *starts*,
-   * so neither a stranded tail nor this is anything it reports —
-   * and the better proxy for "a break the column chose".
+   * `SEMBR003` cannot see it, because that rule reads where a sentence starts.
    *
-   * **One left, and it is the irreducible one.**
-   * Three survived the first version and two the stranded-tail repair;
-   * lifting the lookback's bound on the backwards hunt took it to zero,
-   * and the fill fallback put one back — on the copyright sentence,
-   * which has no internal punctuation at all, so any break in it is the column's.
-   * Over a 42-document corpus at width 120 the same geometry took 174 to 46,
-   * and breaks landing on a clause boundary from 48% to 67%.
+   * One tell is left, and no geometry can remove it.
+   * The copyright sentence has no internal punctuation, so the column chooses any break in it.
    */
   it.each(CEILINGS)('ends one line on a function word, at %i columns', (width) => {
     const tells = format(licence, { width })
       .split('\n')
       .filter((line: string) => /\s(and|or|the|of|to|in|a|an|for|with|that)$/i.test(line));
     expect(tells).toHaveLength(1);
-    // The sentence with no comma in it, so nothing semantic could have taken the break.
+    // This sentence holds no comma, so no boundary could take the break.
     expect(tells[0]).toContain('The above copyright notice');
   });
 });
 
 /**
- * **One pass, not two.** The French spacing is a single-line substitution that preserves the
- * render, so the formatter applies it rather than leaving a document that satisfies `SEMBR003`
- * and still fails `SEMBR002`.
- * Sharing the corrector is what lets `lockstep` assert every enforcing rule
- * instead of switching that one off.
+ * The French spacing is a single-line substitution that preserves the render,
+ * so the formatter applies it.
+ * Otherwise a reflowed document would satisfy `SEMBR003` and still fail `SEMBR002`.
+ * Sharing the corrector lets `lockstep` assert every enforcing rule.
  *
- * A repository that wants ordinary spaces says so where it already says everything else,
- * `SEMBR002: false`, and the formatter reads it there.
+ * A repository that wants ordinary spaces sets `SEMBR002: false`, and the formatter reads it there.
  */
 describe('format — the French spacing', () => {
   const fixture = readFileSync(new URL('./fixtures/ddfc.fr.md', import.meta.url), 'utf8');
@@ -629,13 +589,10 @@ describe('format — the French spacing', () => {
   });
 
   /**
-   * **A mark inside a link's *text* is prose, and the rule reports it there.**
-   * `MASKED_SPANS` carries `resource`, the `(destination)` half only,
-   * with a comment saying link text stays visible because a sentence can end in it.
-   * The formerly shared `ATOM` masked the whole `[text](url)`,
-   * so the substitution skipped the text and `sembr-format` left a document its own `SEMBR002`
-   * still reported — the claim this sharing exists to make,
-   * false in the one construct no fixture held.
+   * A mark inside a link's text is prose, and the rule reports it there.
+   * `MASKED_SPANS` carries `resource`, the `(destination)` half only.
+   * Link text stays visible because a sentence can end in it.
+   * The formatter masks the same half, or it leaves a document its own `SEMBR002` still reports.
    */
   it('substitutes inside a link text, where the rule reads', async () => {
     const source = 'Voir [la règle : stricte](https://exemple.fr/a) pour le détail ici.';
@@ -646,13 +603,10 @@ describe('format — the French spacing', () => {
   });
 
   /**
-   * The same claim read from the other side, and the case that broke it.
-   * A full reference states its key in the second bracket,
-   * which the rule masks as `reference`; this view did not,
-   * so the formatter wrote a non-breaking space into a link key,
-   * the label stopped matching its definition, and the file was refused —
-   * for a render change the formatter had caused itself,
-   * with a message naming neither the link nor the cause.
+   * A full reference states its key in the second bracket, which the rule masks as `reference`.
+   * The formatter masks it too.
+   * A non-breaking space written into the key stops the label matching its definition.
+   * The render then changes and the file is refused.
    */
   it("leaves a full reference's key alone, where the rule also does", async () => {
     const source = [
@@ -670,12 +624,10 @@ describe('format — the French spacing', () => {
   });
 
   /**
-   * **An attribute value is not prose, and the render check cannot say so.**
-   * The tag alternative stopped at the first space,
-   * so a tag carrying an attribute was masked only as far as its name:
-   * the substitution reached inside the value, `SEMBR002` reported nothing there —
-   * it masks `htmlText` whole — and `render` collapses runs of `\s`, so the file was *written*.
-   * An `id`, an `href` or a `data-*` read by a selector is a literal.
+   * An attribute value is not prose: an `id`,
+   * an `href` or a `data-*` read by a selector is a literal.
+   * The formatter masks a tag whole, attributes included, as `SEMBR002` masks `htmlText` whole.
+   * The render check cannot catch a substitution there, because `render` collapses runs of `\s`.
    */
   it('leaves a mark inside an inline HTML attribute alone', () => {
     const source = 'Un <span data-x="a : b">texte</span> ici, dans une phrase un peu plus longue.';
@@ -683,8 +635,8 @@ describe('format — the French spacing', () => {
   });
 
   /**
-   * The control for the character class the fix rests on: a `<` that opens no tag is prose,
-   * and masking from it to the next `>` would swallow a clause.
+   * The control: a `<` that opens no tag is prose.
+   * Masking from it to the next `>` would swallow a clause.
    */
   it('reads a bare comparison as the prose it is', () => {
     const source = 'Si a < b and c > d alors la suite de la phrase continue encore un peu ici.';
@@ -697,8 +649,7 @@ describe('format — the French spacing', () => {
   });
 
   it('never breaks the line at the space it just made non-breaking', () => {
-    // The whole point of the character: `exemple :` is one token, so no width can put
-    // the mark alone at the head of the next line.
+    // `exemple :` is one token, so no width can put the mark alone at the head of the next line.
     const source = 'Un mot et puis une suite assez longue pour forcer une coupe : la fin.';
     for (const width of [30, 40, 50, 60]) {
       for (const line of format(source, { width }).split('\n')) {
@@ -714,20 +665,18 @@ describe('format — the French spacing', () => {
 });
 
 /**
- * **A configured abbreviation has to reach the formatter,
- * or the two tools disagree about where a sentence ends** —
- * the rule reports a document clean while the reflow breaks it mid-sentence,
- * on one configuration, with nothing on stderr.
+ * A configured abbreviation must reach the formatter,
+ * or the two tools disagree about where a sentence ends.
+ * The rule then reports a document clean while the reflow breaks it mid-sentence.
  *
- * `lockstep` cannot stand in for these: it asserts that what the formatter emits,
- * the rules accept,
- * and the rule has nothing to say about a line ending where it thinks no sentence does.
- * The disagreement is only visible from the formatter's side.
+ * `lockstep` cannot catch this.
+ * It asserts that the rules accept what the formatter emits,
+ * and the rule says nothing about a line ending where it sees no sentence end.
  */
 describe('format — the abbreviations a configuration states', () => {
-  // `p.` is shipped in `DEFAULT_ABBREVIATIONS` and `fig.` is not, so one fixture pins
-  // both claims: the declared list is honoured, and it adds to the shipped one rather
-  // than replacing it — a replacement would break after `p.`.
+  // `p.` is shipped in `DEFAULT_ABBREVIATIONS` and `fig.` is not.
+  // So one fixture pins two claims: the declared list is honoured, and it adds to the shipped one.
+  // A list that replaced the shipped one would break after `p.`.
   const SOURCE = 'Voir p. 12 et fig. 3 pour le détail de la question qui nous occupe ici.';
   const DECLARED = { width: 200, abbreviations: ['fig.'] };
 
@@ -749,22 +698,19 @@ describe('format — the abbreviations a configuration states', () => {
  * Olympe de Gouges, 1791, in `fixtures/ddfc.fr.md`.
  *
  * The licence cannot stand in for it.
- * It is English, so `SEMBR002` finds nothing in it,
- * and of the clause marks the backwards hunt aims at it holds commas and a single `:`.
+ * The licence is English, so `SEMBR002` finds nothing in it,
+ * and its clause marks are commas and a single `:`.
  * This is French prose as Wikisource transcribes it,
- * with the ordinary spaces before `;` and `:` that French typography forbids,
- * and with the long periods those marks punctuate.
+ * with the ordinary spaces before `;` and `:` that French typography forbids.
  * The fixture is not edited to produce that spacing.
  *
- * It is also the only fixture the rule's fix and the formatter both run on, in that order:
- * the fix puts the spacing right, the formatter reflows, and the render holds through both.
- * Neither alone leaves the document clean — the fix leaves every sentence that ends mid-line,
- * the formatter every ordinary space.
+ * It is also the only fixture that the rule's fix and the formatter both run on, in that order.
+ * The fix corrects the spacing, the formatter reflows, and the render holds through both.
  *
  * The file's provenance sits in an HTML comment above the title,
  * and every test reads the document without it.
- * The rules skip an HTML block, so their counts would not move;
- * the line counts and the `prose` filter would.
+ * The rules skip an HTML block, so their counts would not move.
+ * The line counts and the `prose` filter would.
  */
 describe('the reference text — the 1791 declaration, reflowed', () => {
   const fixture = readFileSync(new URL('./fixtures/ddfc.fr.md', import.meta.url), 'utf8');
@@ -791,24 +737,20 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   });
 
   /**
-   * **The line that used to be unshortenable, and the width that still leaves it whole.**
-   * The subtitle is one emphasis span of 108 columns.
-   * Hidden whole it was a single token no width could break —
-   * the placeholder carries no space — and it overran a ceiling of 100 while fitting one of 120.
-   *
-   * It is still masked whole,
-   * and `wrap` now splits the restored token into its words when the span cannot fit behind the
+   * The subtitle is one emphasis span of 108 columns, masked whole.
+   * `wrap` splits the restored token into its words when the span cannot fit behind the
    * line's continuation prefix.
-   * At 120 it fits, so it stays one token: the relaxation is for spans that need it,
-   * and a span that would move whole to the next line is left to do so.
-   * That is what makes the two widths differ here —
-   * `contPrefix` is empty for a top-level paragraph, so the comparison is against the width,
-   * but a span under a list marker is measured behind it.
+   * At 100 it cannot fit, so it breaks.
+   * At 120 it fits, so it stays one token.
+   *
+   * `contPrefix` is empty for a top-level paragraph,
+   * so here the span is compared against the width.
+   * A span under a list marker is measured behind the marker.
    */
   it('breaks the subtitle where it cannot fit, and leaves it whole where it can', () => {
     const over = (width: number) => prose(format(declaration, { width })).filter((l) => l.length > width);
-    // The line the span opens on. Only one of the two halves carries the words, the other
-    // being its continuation, so the tell is that this one got shorter than the span.
+    // The line the span opens on. Its continuation does not hold these words,
+    // so a break shows as this line being shorter than the span.
     const opens = (width: number) => prose(format(declaration, { width })).filter((l) => l.includes('À décréter'))[0];
 
     expect(over(100)).toEqual([]);
@@ -822,33 +764,28 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
   });
 
   /**
-   * The gap the source carries, as a number: 18 ordinary spaces before a `;` or a `:`,
-   * and 5 sentences that end mid-line.
+   * The source carries 18 ordinary spaces before a `;` or a `:`, and 5 sentences that end mid-line.
    */
   it('counts the ordinary spaces and the sentences that end mid-line', async () => {
     expect(await tally(declaration)).toEqual({ SEMBR002: 18, SEMBR003: 5 });
   });
 
   /**
-   * **The fix, then the formatter**, which is the order a French document needs.
-   * The fix inserts the 18 non-breaking spaces — 4 × U+00A0 before a `:`,
-   * 14 × U+202F before a `;` — and the reflow then breaks on those same marks.
+   * The fix runs first, then the formatter: the order a French document needs.
+   * The fix inserts the 18 non-breaking spaces:
+   * 4 × U+00A0 before a `:` and 14 × U+202F before a `;`.
+   * The reflow then breaks on those same marks.
    *
-   * What survives is the breaks `wrap` filled to the width,
-   * where a sentence holds no boundary within reach, which item 6 of the specification permits.
+   * The breaks left are those `wrap` filled to the width,
+   * where a sentence holds no boundary within reach.
+   * Item 6 of the specification permits them.
    * `SEMBR005` reports the 4 that end on a function word.
-   * It does not see one more, which ends on `toute`, a word its list does not hold.
-   *
-   * **The fourth arrived with the emphasis narrowing, and it is honest.**
-   * The break inside the subtitle is one the column chose,
-   * which is the thing this measure measures:
-   * the line is now under the ceiling and the cost of getting it there is counted,
-   * where before the line simply overran and nothing was counted at all.
+   * One of the 4 is the break inside the subtitle, which the column chose.
+   * The rule does not see one more, which ends on `toute`, a word its list does not hold.
    */
   it('fixes the spacing, then reflows, and the render holds through both', async () => {
     const spaced = await fix('SEMBR002', declaration);
-    // Escaped rather than typed: both are invisible in a source file, and the difference
-    // between them is the whole assertion.
+    // Escaped, not typed: both characters are invisible in a source file.
     expect([...spaced].filter((c) => c === '\u00a0')).toHaveLength(4);
     expect([...spaced].filter((c) => c === '\u202f')).toHaveLength(14);
 
@@ -860,21 +797,18 @@ describe('the reference text — the 1791 declaration, reflowed', () => {
 
 /**
  * The second doctrine, `semantic-breaks-only`:
- * **the column decides whether to break, the meaning decides where.**
+ * the column decides whether to break, the meaning decides where.
  * Two whole sentences may share a line if they fit.
  *
- * It is a deliberate deviation from item 4 of the spec,
- * whose MUST puts a break after every sentence — unargued there,
- * and the spec's own stated benefit for it (a change to one sentence shows as a change to one line)
- * is what the deviation trades away.
- *
- * Measured over 42 documents at a width of 120:
- * it saves 139 lines against the conformant doctrine, 7 097 against 7 236.
+ * It is a deliberate deviation from item 4 of the specification,
+ * whose MUST puts a break after every sentence.
+ * The deviation gives up the benefit the specification states for that item:
+ * a change to one sentence shows as a change to one line.
  */
 describe('format — packing sentences', () => {
   const STYLE = { packSentences: true, width: 120 };
 
-  /** The passage this started from: 28 and 65 columns, 94 joined, under the ceiling. */
+  /** Two sentences of 28 and 65 columns: 94 joined, under the ceiling. */
   const TWO = "Rules in force in this repo. Living document — edit it directly, don't create an ADR per rule.";
 
   it('puts two whole sentences on one line when they fit', () => {
@@ -891,11 +825,10 @@ describe('format — packing sentences', () => {
   });
 
   /**
-   * The ranking, and the reason it is needed:
-   * a sentence end is the spec's MUST where a clause end is only its SHOULD, so when both fit,
-   * the sentence end wins even though the comma is later and would fill more of the line.
-   * Otherwise a line ends up holding one whole sentence plus a fragment of the next,
-   * which is the worse of the two.
+   * A sentence end is the specification's MUST and a clause end only its SHOULD.
+   * So when both fit, the sentence end wins,
+   * even though the later comma would fill more of the line.
+   * Otherwise a line holds one whole sentence plus a fragment of the next.
    */
   it('prefers a sentence end over a later clause end', () => {
     const text = 'Une phrase courte ici. Une seconde phrase bien plus longue, avec une clause, et une fin.';
@@ -910,13 +843,11 @@ describe('format — packing sentences', () => {
   });
 
   /**
-   * **Packing is measured on the restored text, not the masked one.**
-   * `mask` stands a code span or an emphasis run behind a single private-use character,
-   * so `**Google**` measures as one column:
-   * a group that fitted on paper came out 124 columns wide under a 120 ceiling,
-   * and the whole suite stayed green.
-   * Three emphasis runs in 88 columns is the smallest case that tells the two measurements
-   * apart — masked it reads as 64.
+   * Packing is measured on the restored text, not the masked one.
+   * `mask` stands a code span or an emphasis run behind a placeholder of three characters,
+   * so a masked group measures narrower than the line it becomes.
+   * Three emphasis runs in 88 columns tell the two measurements apart:
+   * masked, the text reads as 66.
    */
   it('measures a group restored, so emphasis and code spans count their real width', () => {
     const marked = '**Vale** enforces the prose rules. Install the **Google** or **Microsoft** package here.';
@@ -927,13 +858,12 @@ describe('format — packing sentences', () => {
   });
 
   /**
-   * **A group is measured against the line it will end on, not against the whole of itself.**
-   * Measured on the whole, a group that once overran could never take another sentence,
-   * however much room its last line had —
-   * so a break landed between two sentences where none was needed,
-   * which is the one thing this doctrine is defined as not doing.
-   * And nothing lints it: `SEMBR003` deliberately stands aside here,
-   * so the formatter is the only enforcement there is.
+   * A group is measured against the line it will end on, not against the whole of itself.
+   * Measured whole, a group that had wrapped could never take another sentence,
+   * however much room its last line had.
+   * A break would then fall between two sentences where none is needed,
+   * which this doctrine excludes.
+   * `SEMBR003` stands aside under this doctrine, so the formatter is the only enforcement.
    *
    * At 60 columns the second line spans 42 and the two short sentences 15, so they fit behind it.
    */
@@ -946,12 +876,11 @@ describe('format — packing sentences', () => {
   });
 
   /**
-   * And the width still holds over such a group, which is what `wrap`'s own bail-out threatened:
-   * it emits a sentence unbroken when any wrapped line is one the rule would flag,
-   * and under this doctrine *every* packed line holds a mid-line sentence end.
-   * So the bail-out had to stop reading SEMBR003 here —
-   * the rule it defers to is the rule this doctrine suspends —
-   * or a group of two sentences came out as one long line.
+   * The width still holds over a packed group that has to wrap.
+   * `wrap`'s bail-out emits a sentence unbroken when the rule would flag any wrapped line,
+   * and under this doctrine every packed line holds a mid-line sentence end.
+   * So the bail-out does not read `SEMBR003` here,
+   * or a group of two sentences would come out as one long line.
    */
   it('keeps the width over a packed group that has to wrap', () => {
     const text =
