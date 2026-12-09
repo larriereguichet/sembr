@@ -9,16 +9,36 @@ Private and unpublished: the dialect is here and tested, the host adapters are n
 
 ## What works today
 
-The core geometry wraps comment prose through this dialect.
-`src/dialect.test.ts` asserts it: a clause boundary takes the break, a `;` never opens a line,
-an inline tag and a code span are never split,
-and a `@param` is never left at the start of a line —
-where it would stop being prose and become a block tag.
+`reflowDocblock(text)` reflows the prose of one block comment,
+and `reflowComments(source, ranges)` does it over a whole file given where the comments are.
+The wrapping is the core's, unchanged:
+`src/dialect.test.ts` runs its engine over this dialect and asserts a clause boundary takes the
+break, a `;` never opens a line, an inline tag and a code span are never split,
+and a `@param` is never left at the start of a line.
 
-Each of those tests fails when the dialect answer it pins is wrong.
-That was checked by breaking each answer in turn,
-which is also the one claim the split into packages was made to be able to test:
-the core carries no Markdown assumption.
+**A comment has no render to check against**, which is how the Markdown side proves an edit safe,
+so two invariants stand in its place and `src/docblock.test.ts` asserts both over this
+package's own sources at four widths:
+
+- the words never change — only where the line breaks and the marker carrying it;
+- a line that is not plain prose is byte-identical.
+
+The second is a refusal, not a cleverness: a docblock renders as Markdown,
+this module has no block model for it,
+so it reflows runs of plainly prose lines and stops at the first line that is not.
+A `@param`, a list, a table row, a quote, a heading and a fence's contents are all copied through.
+A list left long is a blemish; a list joined onto one line reads differently.
+
+Every one of those guards was checked by breaking it:
+disabling the prose refusal fails seven tests,
+disabling the fence tracking fails exactly one, dropping a single word from a run fails five.
+
+**Measured on this repository's own eleven source files**, at width 100:
+mid-line sentence ends in docblock prose go from **111 to 15**,
+and lines over 100 columns from **0 to 0** — this code is already inside the ceiling,
+so length is not what the tool is for here.
+The figure comes from a probe, not from a command the repository can run,
+because the piece below is missing.
 
 ## Which linter can host it
 
@@ -46,8 +66,16 @@ over a file both formatters have already touched.
 
 ## What it still owes
 
-- The comment **ranges**, from TypeScript's own scanner: a block comment,
-  its `*` continuation markers stripped, reflowed, and written back.
+- **A lexer, which is the one thing standing between this and a bin.**
+  Finding a comment in a source file is not a regex: `/` is ambiguous,
+  and a `/**` inside a template literal is not a comment at all —
+  a template literal is the only string that may carry a raw newline,
+  so "a `/*` at the start of a line" is safe everywhere else and unsafe there.
+  Three candidates, none free: `typescript@7`'s API,
+  which its own package exports under `unstable/` and labels so; a second,
+  older `typescript` for the parser alone; or `oxc-parser`,
+  which returns comment spans directly and is Rust.
+  The reflow takes the ranges as an argument precisely so this stays one function.
 - The **order**, from the Markdown side's own history: fixer, then reporter, then gate.
   The fixer is what a repository runs; the reporter is what tells it how much there is to do;
   the gate is last because a measure turned into a gate on day one blocks a push over a blemish.
