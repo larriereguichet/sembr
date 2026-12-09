@@ -19,8 +19,7 @@ Install one of those unless you are writing a host of your own.
 | `./spacing` | French typography: the non-breaking space each mark takes |
 | `./styles` | the two styles: a break after every sentence, or a break only where one is needed |
 
-The package has no root export.
-Import each module by its subpath.
+The package has no root export. Import each module by its subpath.
 
 ## Write a dialect
 
@@ -31,14 +30,12 @@ const { lines } = engine(dialect, settle({ width: 100 }));
 const wrapped = lines(text, firstPrefix, continuationPrefix);
 ```
 
-A `Dialect` has seven members.
-[`src/geometry.ts`](src/geometry.ts) documents each one.
+A `Dialect` has seven members. [`src/geometry.ts`](src/geometry.ts) documents each one.
 The dialect of `@larriereguichet/sembr-comments` is a short, complete example.
 
 ## Status
 
-`0.1.0`.
-The code comes from `markdownlint-rule-sembr@0.4.0`.
+`0.1.0`. The code comes from `markdownlint-rule-sembr@0.4.0`.
 
 The published package is JavaScript with type declarations, compiled by `tsc` at `prepack`.
 Node does not strip types from a file under `node_modules`, so the TypeScript sources cannot ship.

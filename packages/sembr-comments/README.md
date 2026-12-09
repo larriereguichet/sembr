@@ -44,12 +44,10 @@ Rewrite that sentence by hand.
 
 ## What it guarantees
 
-- The words never change.
-  Only the line breaks move.
+- The words never change. Only the line breaks move.
   The bin compares the words of the whole file before and after.
   When they differ, it leaves the file as it was and exits 1.
-- Code is never touched.
-  The text between two comments is copied as it is.
+- Code is never touched. The text between two comments is copied as it is.
 - A line that is not plain prose is copied as it is.
   That covers a `@param` or any other block tag, a list, a table row, a quote, a heading,
   and the contents of a fenced block.
@@ -61,8 +59,7 @@ Rewrite that sentence by hand.
 
 - A comment of one or two lines.
 - The first and last line of a block comment.
-- Line comments.
-  A run of `//` lines is not reflowed yet.
+- Line comments. A run of `//` lines is not reflowed yet.
 
 ## Use it with a formatter
 
@@ -88,8 +85,7 @@ const reflowed = reflowComments(source, commentRanges(source), { width: 100 });
 - `reflowComments(source, ranges, options)` reflows the comments at those spans.
 - `reflowDocblock(text, options)` reflows one block comment, given with its delimiters.
 
-`typescript@7` is not supported.
-It publishes its compiler API under `unstable/`.
+`typescript@7` is not supported. It publishes its compiler API under `unstable/`.
 
 ## Not done yet
 
