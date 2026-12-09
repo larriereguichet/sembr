@@ -9,7 +9,7 @@
   "files": { "includes": ["packages/*/src/**", "*.json", "packages/*/*.json", "packages/*/*.jsonc"] },
   "overrides": [
     {
-      "includes": ["packages/sembr-core/src/**", "packages/sembr-comments/src/**", "!**/*.test.ts"],
+      "includes": ["packages/sembr-core/src/**", "packages/sembr-comments/src/**", "!**/*.test.ts", "!**/cli/**"],
       "linter": {
         "rules": {
           "correctness": { "noNodejsModules": "error" },

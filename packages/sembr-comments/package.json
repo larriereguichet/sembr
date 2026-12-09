@@ -6,7 +6,9 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./dialect": "./src/dialect.ts"
+    "./dialect": "./src/dialect.ts",
+    "./docblock": "./src/docblock.ts",
+    "./sources": "./src/sources.ts"
   },
   "engines": {
     "node": ">=22.18"
@@ -22,6 +24,13 @@
     "@larriereguichet/sembr-core": "workspace:^"
   },
   "devDependencies": {
+    "typescript": "^5.9.3",
     "vitest": "^2.1.9"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "bin": {
+    "sembr-comments-format": "src/cli/sembr-comments-format.ts"
   }
 }
