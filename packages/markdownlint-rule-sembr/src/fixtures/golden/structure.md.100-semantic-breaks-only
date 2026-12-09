@@ -36,7 +36,8 @@ fixture its own list of runs.
 # A document with furniture
 
 Prose first, so that the blocks below are surrounded rather than alone.
-A paragraph wraps, a sentence ends, and the reflow decides where.
+A paragraph wraps,
+a sentence ends, and the reflow decides where.
 
 ## A table, which is copied through untouched
 

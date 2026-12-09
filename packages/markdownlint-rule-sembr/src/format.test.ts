@@ -544,9 +544,10 @@ describe('the reference text — the MIT licence, reflowed', () => {
   });
 
   it('reflows to fewer lines as the ceiling rises', () => {
-    // 20 source lines, every break at a column. A wider ceiling means fewer breaks.
+    // 20 source lines, broken at a column. A wider ceiling means fewer breaks.
+    // At 120 the source's break after `MERCHANTABILITY,` fits, so it is kept as the author's.
     const counts = CEILINGS.map((width) => format(licence, { width }).split('\n').length);
-    expect(counts).toEqual([19, 17]);
+    expect(counts).toEqual([19, 18]);
   });
 
   /**
@@ -991,5 +992,38 @@ describe('format — a sentence that ends on a number', () => {
     expect(format('It ran at a ceiling of 100. then it stopped.', { width: 120 })).toBe(
       'It ran at a ceiling of 100. then it stopped.',
     );
+  });
+});
+
+/**
+ * A break the source put at a boundary of meaning is the author's, and the reflow keeps it.
+ * A break that falls mid-clause, as a column leaves it, is joined and wrapped again.
+ */
+describe('format — the clause breaks the source chose', () => {
+  const CLAUSE =
+    'With that list in hand, the inverse rule took a dozen lines:\nreport a non-breaking space that no mark requires.';
+
+  it('keeps a break after a clause, under either style', () => {
+    expect(format(CLAUSE, { width: 120 })).toBe(CLAUSE);
+    expect(format(CLAUSE, { width: 120, packSentences: true })).toBe(CLAUSE);
+  });
+
+  it('joins a break that falls mid-clause', () => {
+    expect(format('The inverse rule took a dozen\nlines to write.', { width: 120 })).toBe(
+      'The inverse rule took a dozen lines to write.',
+    );
+  });
+
+  /** The clause break is kept, and the sentence it falls in starts a line of its own. */
+  it('never starts a sentence with a kept break on a line it shares', () => {
+    expect(format('Une. Deux, trois,\nquatre.', { width: 120, packSentences: true })).toBe(
+      'Une.\nDeux, trois,\nquatre.',
+    );
+  });
+
+  /** A line longer than the width was not laid out for it, so the comma it ends on is not a choice. */
+  it('reflows a clause break the source put on a line wider than the width', () => {
+    const wide = 'A source line that runs well past a narrow width, and ends on a comma,\nthen goes on.';
+    expect(format(wide, { width: 40 }).split('\n')).not.toContain('then goes on.');
   });
 });

@@ -250,20 +250,16 @@ export function engine(dialect: Dialect, settings: Settings) {
   };
 
   /**
-   * Wraps one sentence, preferring the latest clause boundary that fits.
-   * If a rule would flag any wrapped line, it emits the sentence unbroken.
-   * A long line is valid semantic-line-break output,
-   * and an unbroken sentence carries the context that stops the rule re-splitting it.
+   * Fills one segment of a sentence into runs of tokens, each within the width.
+   * `first` is the prefix of the segment's first line.
    *
-   * Lines are built as runs of tokens, because the stranded-tail repair re-cuts two of them.
-   * `tokenize` glues punctuation onto the word before with a space.
-   * Splitting a finished line on spaces would undo that and could open the next line on a `».`.
+   * Only the last segment of a sentence has a tail, so only it gets the stranded-tail repair.
+   * Repairing an earlier one would make the reflow drift on its own output:
+   * a break `fill` chose at a boundary is read as kept the next time,
+   * and the part before it must then fill exactly as it did.
    */
-  const wrap = (text: string, firstPrefix: string, contPrefix: string, view: Masked): string[] => {
-    // A span that cannot fit behind the continuation prefix cannot fit any line of this wrap.
-    // Measure it behind that prefix, not against the width alone.
-    const tokens = tokenize(text, view, (span) => contPrefix.length + span.length > width);
-    const prefixAt = (i: number) => (i === 0 ? firstPrefix : contPrefix);
+  const fill = (tokens: string[], first: string, contPrefix: string, last: boolean): string[][] => {
+    const prefixAt = (i: number) => (i === 0 ? first : contPrefix);
     const runs: string[][] = [];
     let current: string[] = [];
     for (const token of tokens) {
@@ -299,15 +295,16 @@ export function engine(dialect: Dialect, settings: Settings) {
     // Item 6 of the spec permits a break the column chose to satisfy a length constraint.
     // The strand it replaces is a column-chosen break too, so the option without an orphan wins.
     // A sentence with no internal punctuation is what reaches this case, and it is one to rewrite.
-    const last = runs.length - 1;
-    const strand = runs.length > 1 ? rendered(prefixAt(last), runs[last]) : minLine;
+    if (!last) return runs;
+    const end = runs.length - 1;
+    const strand = runs.length > 1 ? rendered(prefixAt(end), runs[end]) : minLine;
     if (strand < minLine) {
-      const joined = [...runs[last - 1], ...runs[last]];
+      const joined = [...runs[end - 1], ...runs[end]];
       // Both sides are bounded, and each is measured behind its own prefix.
       const tail = { prefix: contPrefix, min: minLine, max: width };
       // The head may go below `minLine` for a clause boundary (item 5 of the spec),
       // but never below the strand it replaces.
-      const head = { prefix: prefixAt(last - 1), min: strand, max: width };
+      const head = { prefix: prefixAt(end - 1), min: strand, max: width };
       const fits = rendered(head.prefix, joined) <= width;
       let cut = latestCut(joined, { head, tail });
       if (cut === joined.length && !fits) {
@@ -319,6 +316,37 @@ export function engine(dialect: Dialect, settings: Settings) {
       if (cut < joined.length) runs.splice(-2, 2, joined.slice(0, cut), joined.slice(cut));
       else if (fits) runs.splice(-2, 2, joined);
     }
+    return runs;
+  };
+
+  /**
+   * Wraps one sentence, preferring the latest clause boundary that fits.
+   * If a rule would flag any wrapped line, it emits the sentence unbroken.
+   * A long line is valid semantic-line-break output,
+   * and an unbroken sentence carries the context that stops the rule re-splitting it.
+   *
+   * Lines are built as runs of tokens, because the stranded-tail repair re-cuts two of them.
+   * `kept` holds the source's breaks inside the sentence, counted as in `lineEnds`.
+   * `tokenize` glues punctuation onto the word before with a space.
+   * Splitting a finished line on spaces would undo that and could open the next line on a `».`.
+   */
+  const wrap = (
+    text: string,
+    firstPrefix: string,
+    contPrefix: string,
+    view: Masked,
+    kept: ReadonlySet<number> = new Set(),
+  ): string[] => {
+    // A span that cannot fit behind the continuation prefix cannot fit any line of this wrap.
+    // Measure it behind that prefix, not against the width alone.
+    const tokens = tokenize(text, view, (span) => contPrefix.length + span.length > width);
+    // A break the source put after a boundary of meaning is kept: the sentence is filled
+    // segment by segment between those breaks. `kept` counts non-blank characters, as `lineEnds` does.
+    const segments = segmentsOf(tokens, kept);
+    const runs = segments.flatMap((segment, i) =>
+      fill(segment, i === 0 ? firstPrefix : contPrefix, contPrefix, i === segments.length - 1),
+    );
+    const prefixAt = (i: number) => (i === 0 ? firstPrefix : contPrefix);
 
     const lines = runs.map((run, i) => prefixAt(i) + dialect.escapeLead(run.join(' ')));
     if (lines.length > 1 && lines.some((line) => wouldResplit(line))) {
@@ -347,34 +375,34 @@ export function engine(dialect: Dialect, settings: Settings) {
    */
   const packed = (
     nodes: Sentence[],
-    ends: ReadonlySet<number>,
+    ends: ReturnType<typeof lineEnds>,
     firstPrefix: string,
     contPrefix: string,
     view: Masked,
   ): string[] => {
     const limit = settings.shortSentence ?? Number.POSITIVE_INFINITY;
-    const chunks: string[][] = [];
-    let chunk: string[] = [];
-    let seen = 0;
-    for (const raw of nodes.map((node) => node.raw.trim()).filter((r) => r !== '')) {
+    const chunks: Unit[][] = [];
+    let chunk: Unit[] = [];
+    for (const unit of unitsOf(nodes, ends, view)) {
       if (chunk.length === 0) chunks.push(chunk);
-      chunk.push(raw);
-      seen += nonBlank(view.restore(raw));
-      if (ends.has(seen)) chunk = [];
+      chunk.push(unit);
+      if (unit.endsLine) chunk = [];
     }
     const out: string[] = [];
-    for (const chunk of chunks) {
-      const bodies = chunk.map((raw) => tokenize(raw, view, () => false).join(' '));
+    for (const units of chunks) {
+      const bodies = units.map(({ raw }) => tokenize(raw, view, () => false).join(' '));
       const prefix = out.length === 0 ? firstPrefix : contPrefix;
       const whole = bodies.join(' ');
-      if (chunk.length > 1 && prefix.length + whole.length <= width) {
+      // A sentence with a kept break cannot share a line: it would start on one it cannot finish.
+      const unbroken = units.every(({ kept }) => kept.size === 0);
+      if (units.length > 1 && unbroken && prefix.length + whole.length <= width) {
         out.push(prefix + dialect.escapeLead(whole));
         continue;
       }
       // Whether the last line holds only whole sentences short enough to share it.
       let open = false;
-      chunk.forEach((raw, i) => {
-        const lines = wrap(raw, out.length === 0 ? firstPrefix : contPrefix, contPrefix, view);
+      units.forEach(({ raw, kept }, i) => {
+        const lines = wrap(raw, out.length === 0 ? firstPrefix : contPrefix, contPrefix, view, kept);
         const short = lines.length === 1 && bodies[i].length <= limit;
         const last = out.at(-1);
         if (short && open && last !== undefined && `${last} ${bodies[i]}`.length <= width) {
@@ -411,11 +439,12 @@ export function engine(dialect: Dialect, settings: Settings) {
     const typeset = settings.spacing ? spaced(text, dialect.hideTypography(text)) : text;
     const { masked, view } = dialect.mask(typeset);
     const nodes = sentencesOf(masked, settings.abbreviations, []);
-    if (settings.packSentences) return packed(nodes, lineEnds(source), firstPrefix, contPrefix, view);
+    const ends = lineEnds(source, contPrefix, width);
+    if (settings.packSentences) return packed(nodes, ends, firstPrefix, contPrefix, view);
     const out: string[] = [];
     let prefix = firstPrefix;
-    for (const node of nodes) {
-      out.push(...wrap(node.raw, prefix, contPrefix, view));
+    for (const { raw, kept } of unitsOf(nodes, ends, view)) {
+      out.push(...wrap(raw, prefix, contPrefix, view, kept));
       prefix = contPrefix;
     }
     return out;
@@ -424,19 +453,68 @@ export function engine(dialect: Dialect, settings: Settings) {
   return { lines };
 }
 
+/**
+ * One sentence, located against the source lines.
+ * `kept` holds the source line ends that fall inside it, counted from its start.
+ * `endsLine` tells whether the source ended a line with it.
+ */
+type Unit = { raw: string; kept: Set<number>; endsLine: boolean };
+
+/**
+ * Locates each non-empty sentence against the source line ends `lineEnds` returns.
+ * A sentence ends a line against any of them. It keeps a break inside it only at a fitting one.
+ */
+function unitsOf(nodes: Sentence[], { all, fitting }: ReturnType<typeof lineEnds>, view: Masked): Unit[] {
+  let seen = 0;
+  return nodes
+    .map((node) => node.raw.trim())
+    .filter((raw) => raw !== '')
+    .map((raw) => {
+      const start = seen;
+      seen += nonBlank(view.restore(raw));
+      const kept = new Set([...fitting].filter((end) => end > start && end < seen).map((end) => end - start));
+      return { raw, kept, endsLine: all.has(seen) };
+    });
+}
+
+/**
+ * Cuts a sentence's tokens at the breaks the source kept: a line end after a boundary of meaning.
+ * A line end mid-clause, as a column leaves it, is not a cut.
+ */
+function segmentsOf(tokens: readonly string[], kept: ReadonlySet<number>): string[][] {
+  let segment: string[] = [];
+  const segments = [segment];
+  let count = 0;
+  tokens.forEach((token, i) => {
+    segment.push(token);
+    count += nonBlank(token);
+    if (i < tokens.length - 1 && kept.has(count) && BOUNDARY.test(token)) {
+      segment = [];
+      segments.push(segment);
+    }
+  });
+  return segments;
+}
+
 /** Counts the characters of `text` that are not blank. */
 const nonBlank = (text: string) => text.replace(/\s/g, '').length;
 
-/** Returns, for each source line but the last, the count of non-blank characters up to its end. */
-function lineEnds(source: string | readonly string[]): Set<number> {
-  const ends = new Set<number>();
-  if (typeof source === 'string') return ends;
+/**
+ * Returns, for each source line but the last, the count of non-blank characters up to its end.
+ * `fitting` keeps only the lines that fit `width` behind `prefix`.
+ * A line longer than the width was not laid out for it, so a clause break it ends is not the author's.
+ */
+function lineEnds(source: string | readonly string[], prefix: string, width: number) {
+  const all = new Set<number>();
+  const fitting = new Set<number>();
+  if (typeof source === 'string') return { all, fitting };
   let seen = 0;
   for (const line of source.slice(0, -1)) {
     seen += nonBlank(line);
-    ends.add(seen);
+    all.add(seen);
+    if (prefix.length + line.trim().length <= width) fitting.add(seen);
   }
-  return ends;
+  return { all, fitting };
 }
 
 /**
