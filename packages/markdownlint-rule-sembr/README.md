@@ -227,9 +227,14 @@ npx sembr-format doc/*.md
 | 1 | at least one file was skipped: unreadable, under a refused configuration, or its render would change |
 | 2 | a bad option, or no file given; nothing was read |
 
-For each block of prose, it joins the lines, splits the text into sentences, and wraps each one.
-A line breaks at the last boundary of meaning that fits: a sentence end, then a clause end.
+For each block of prose, it splits the text into sentences and wraps each one.
+A line breaks at the strongest boundary of meaning that fits:
+a sentence end, then a colon, a semicolon or a dash, then a comma.
 When a line holds no boundary, it is filled to the width.
+
+A break you put after a boundary is yours, and the formatter keeps it.
+A break that falls mid-clause, as a column leaves it, is joined and wrapped again.
+A break counts as yours only on a line that fits the ceiling.
 Headings, tables, code blocks and link definitions are copied as they are.
 
 It never writes a file whose rendered HTML would change.
@@ -313,7 +318,13 @@ No flag overrides the abbreviations.
 ```
 
 With the default style, the formatter breaks after every sentence.
-With `semantic-breaks-only`, it first breaks each sentence as the default style would.
+
+With `semantic-breaks-only`, it keeps your choice between two sentences.
+Two sentences you put on separate lines stay apart.
+Two you put on one line stay together, as long as the line fits.
+
+Text wrapped at a column has no such choice: its sentences end mid-line.
+There the formatter first breaks each sentence as the default style would.
 Then it puts short sentences together on one line, as long as the line fits.
 A sentence is short when it spans at most `short_sentence` columns.
 Without `short_sentence`, any sentence that fits on one line is short.
