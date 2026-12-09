@@ -58,9 +58,6 @@ importers:
         specifier: workspace:^
         version: link:../sembr-core
     devDependencies:
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
       vitest:
         specifier: ^2.1.9
         version: 2.1.9(@types/node@26.6.11)

@@ -34,7 +34,13 @@ describe('what a reflow may never do', () => {
   });
 
   it('changes nothing outside the ranges it is given', () => {
-    const source = block('const a = 1;', '/**', ' * Une phrase bien plus longue que la largeur demandée ici.', ' */', 'const b = 2;');
+    const source = block(
+      'const a = 1;',
+      '/**',
+      ' * Une phrase bien plus longue que la largeur demandée ici.',
+      ' */',
+      'const b = 2;',
+    );
     const ranges = docblocksOf(source);
     const after = reflowComments(source, ranges, { width: 30, spacing: false });
     expect(after.startsWith('const a = 1;\n')).toBe(true);
@@ -86,7 +92,11 @@ describe('the lines a docblock refuses to reflow', () => {
 
 describe('where the break lands', () => {
   it('breaks at a clause boundary, behind the marker of the run', () => {
-    const source = block('/**', ' * Le transcode est servi par Caddy, qui termine le TLS et relaie vers le conteneur.', ' */');
+    const source = block(
+      '/**',
+      ' * Le transcode est servi par Caddy, qui termine le TLS et relaie vers le conteneur.',
+      ' */',
+    );
     expect(reflowDocblock(source, { width: 50, spacing: false }).split('\n')).toEqual([
       '/**',
       ' * Le transcode est servi par Caddy,',
