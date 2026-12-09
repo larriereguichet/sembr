@@ -7,11 +7,11 @@
   "engines": {
     "node": ">=22.18"
   },
-  "homepage": "https://codeberg.org/lutangar/markdownlint-rule-sembr",
-  "bugs": "https://codeberg.org/lutangar/markdownlint-rule-sembr/issues",
+  "homepage": "https://codeberg.org/larriereguichet/sembr",
+  "bugs": "https://codeberg.org/larriereguichet/sembr/issues",
   "repository": {
     "type": "git",
-    "url": "https://codeberg.org/lutangar/markdownlint-rule-sembr.git"
+    "url": "https://codeberg.org/larriereguichet/sembr.git"
   },
   "scripts": {
     "test": "vitest run",

@@ -402,8 +402,8 @@ That text is also the key of the link, and a character inserted in it would brea
 
 ## Issues and patches
 
-The repository and its [issue tracker](https://codeberg.org/lutangar/markdownlint-rule-sembr/issues)
-live on [Codeberg](https://codeberg.org/lutangar/markdownlint-rule-sembr).
+The repository and its [issue tracker](https://codeberg.org/larriereguichet/sembr/issues)
+live on [Codeberg](https://codeberg.org/larriereguichet/sembr).
 The GitHub repository is a mirror: it accepts neither issues nor pull requests.
 
 ## Licence
