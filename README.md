@@ -14,7 +14,7 @@ so it is one package and every notation is another.
 | --- | --- |
 | [`@larriereguichet/sembr-core`](packages/sembr-core) | the geometry: sentences, clauses, columns, and no notation at all |
 | [`markdownlint-rule-sembr`](packages/markdownlint-rule-sembr) | the Markdown host: five markdownlint rules, `sembr-format`, `sembr-report` |
-| [`@larriereguichet/sembr-comments`](packages/sembr-comments) | the code-comment dialect, and no host adapter yet |
+| [`@larriereguichet/sembr-comments`](packages/sembr-comments) | code comments: the dialect, the reflow, and `sembr-comments-format` |
 
 Start at [`packages/markdownlint-rule-sembr`](packages/markdownlint-rule-sembr),
 which is the published package and carries the commands, the rules and the traps.

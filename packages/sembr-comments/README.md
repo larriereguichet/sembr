@@ -5,7 +5,8 @@ This package holds the **dialect** — what a docblock's prose is,
 where its continuation marker sits, what must never be split — and nothing else yet.
 The wrapping is `@larriereguichet/sembr-core`, unchanged and unaware of comments.
 
-Private and unpublished: the dialect is here and tested, the host adapters are not written.
+Private and unpublished: it runs from this workspace,
+and putting it on a registry is a separate act with a version of its own.
 
 ## What works today
 
@@ -64,19 +65,35 @@ That is the reason to believe it works and not a measurement:
 it is the first thing the ESLint adapter's test suite owes,
 over a file both formatters have already touched.
 
+## Running it
+
+```sh
+pnpm exec sembr-comments-format --width 100 src/**/*.ts
+pnpm exec sembr-comments-format --check --width 100 src/**/*.ts
+```
+
+`--check` writes nothing and exits 1 if a file would change.
+A file is **refused and never written** if the reflow would change its words.
+That guard has no test and cannot have one:
+the only input that trips it is one the reflow or the lexer gets wrong,
+which is a bug to fix rather than a fixture to keep.
+The detector behind it is tested; the wiring is not, and the code says so where it sits.
+
+`commentRanges` parses with `typescript`, a **peer** on `^5`, and a regex is why:
+`/` opens a literal or divides, and only a parser that knows what came before can tell —
+scanned linearly, `/ab//cd/` reads as a slash, a word and a line comment.
+The stable parser API is the 5.x line; `typescript@7` is the native port,
+whose compiler API its own package publishes under `unstable/`.
+Biome cannot supply it either way: its npm package ships a binary, with no `main` and no `exports`.
+
 ## What it still owes
 
-- **A lexer, which is the one thing standing between this and a bin.**
-  Finding a comment in a source file is not a regex: `/` is ambiguous,
-  and a `/**` inside a template literal is not a comment at all —
-  a template literal is the only string that may carry a raw newline,
-  so "a `/*` at the start of a line" is safe everywhere else and unsafe there.
-  Three candidates, none free: `typescript@7`'s API,
-  which its own package exports under `unstable/` and labels so; a second,
-  older `typescript` for the parser alone; or `oxc-parser`,
-  which returns comment spans directly and is Rust.
-  The reflow takes the ranges as an argument precisely so this stays one function.
-- The **order**, from the Markdown side's own history: fixer, then reporter, then gate.
+- **The width, which is a flag and should be the repository's own.**
+  For a repository formatted by Biome the coherent source is `formatter.lineWidth`,
+  which means walking `biome.json` and its `extends` the way the Markdown side walks markdownlint's
+  files — a second config reader, and the first took two review rounds to get right.
+- **Line comments.** Only block comments are reflowed, and a run of `//` lines is prose too.
+- The **rest of the order**, from the Markdown side's own history: fixer, then reporter, then gate.
   The fixer is what a repository runs; the reporter is what tells it how much there is to do;
   the gate is last because a measure turned into a gate on day one blocks a push over a blemish.
 - The **masking helper**, which both dialects now write out:
