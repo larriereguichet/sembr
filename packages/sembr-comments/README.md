@@ -1,12 +1,18 @@
 # @larriereguichet/sembr-comments
 
 Semantic line breaks inside code comments.
-This package holds the **dialect** — what a docblock's prose is,
-where its continuation marker sits, what must never be split — and nothing else yet.
-The wrapping is `@larriereguichet/sembr-core`, unchanged and unaware of comments.
+It holds the **dialect** — what a docblock's prose is, where its continuation marker sits,
+what must never be split — the reflow over a file, and the bin that writes it back.
+The wrapping itself is `@larriereguichet/sembr-core`, unchanged and unaware of comments.
 
-Private and unpublished: it runs from this workspace,
-and putting it on a registry is a separate act with a version of its own.
+`0.1.0`, and a `0.x` on purpose: the block-comment reflow and the bin are solid,
+the surface will still move — a reporter, line comments,
+and the width read from the repository's own configuration are all ahead of it.
+
+**`typescript` is a peer on `^5`, and it is not optional.** The lexing needs a parser;
+the install warns if the range is unmet, and the bin fails at import rather than guessing.
+A repository whose comments are worth reflowing almost certainly has TypeScript already,
+and the one that does not should see the complaint rather than a stack trace.
 
 ## What works today
 

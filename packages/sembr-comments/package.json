@@ -1,8 +1,7 @@
 {
   "name": "@larriereguichet/sembr-comments",
-  "version": "0.0.0",
-  "private": true,
-  "description": "semantic line breaks inside code comments — the dialect, and what it still owes",
+  "version": "0.1.0",
+  "description": "semantic line breaks inside code comments",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -32,5 +31,43 @@
   },
   "bin": {
     "sembr-comments-format": "src/cli/sembr-comments-format.ts"
+  },
+  "keywords": [
+    "sembr",
+    "semantic-line-breaks",
+    "comments",
+    "jsdoc",
+    "docblock",
+    "typescript"
+  ],
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepack": "tsc -p tsconfig.build.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./dialect": {
+        "types": "./dist/dialect.d.ts",
+        "default": "./dist/dialect.js"
+      },
+      "./docblock": {
+        "types": "./dist/docblock.d.ts",
+        "default": "./dist/docblock.js"
+      },
+      "./sources": {
+        "types": "./dist/sources.d.ts",
+        "default": "./dist/sources.js"
+      }
+    },
+    "bin": {
+      "sembr-comments-format": "dist/cli/sembr-comments-format.js"
+    }
   }
 }
