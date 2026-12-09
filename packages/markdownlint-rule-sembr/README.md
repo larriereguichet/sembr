@@ -155,7 +155,8 @@ Tags: `code`, `sembr`
 
 Aliases: `sembr-split-inline-span`
 
-A code span broken across two lines still renders correctly. But a search for the identifier no longer finds it in the source.
+A code span broken across two lines still renders correctly.
+But a search for the identifier no longer finds it in the source.
 
 ````markdown
 <!-- Triggers -->
@@ -387,7 +388,8 @@ It exits 1 when it gets no argument, cannot read a path, or cannot find `markdow
 The rules read prose only.
 
 - Skipped whole: fenced and indented code blocks, HTML blocks and tables.
-- Hidden inside a line: code spans, link destinations, reference labels, link definitions, autolinks, inline HTML and images.
+- Hidden inside a line: code spans, link destinations, reference labels, link definitions,
+  autolinks, inline HTML and images.
 - Read: the text of a link, because it is prose and a sentence can end in it.
 
 One exception: the text of a shortcut reference `[key]` or a collapsed one `[key][]` is hidden.
