@@ -3,8 +3,7 @@
 Semantic line breaks: tools that check them and apply them.
 
 A line ends where the meaning turns: after a sentence, or after a clause in a long sentence.
-It does not end where a column runs out.
-[sembr.org](https://sembr.org) is the specification.
+It does not end where a column runs out. [sembr.org](https://sembr.org) is the specification.
 
 This repository holds three packages.
 
@@ -19,8 +18,7 @@ Its README has the commands, the rules and the traps.
 
 ## How the packages fit
 
-The core decides where a line may break.
-It knows no notation.
+The core decides where a line may break. It knows no notation.
 Each of the other two packages gives it a `Dialect`: seven answers about its notation,
 listed in [`geometry.ts`](packages/sembr-core/src/geometry.ts).
 The Markdown dialect knows blockquote markers and emphasis spans.

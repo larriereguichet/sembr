@@ -1,14 +1,30 @@
 {
   // The repository lints itself with the rules it publishes. A rule its own
   // documentation cannot satisfy is a rule to reconsider.
+  //
+  // The settings copy @larriereguichet/markdownlint-config rather than import it:
+  // the import would load the published rules, and this repository lints with its own.
   "customRules": ["./packages/markdownlint-rule-sembr/src/index.ts"],
   "config": {
     "default": true,
-    "MD013": { "line_length": 100, "code_blocks": false, "tables": false },
+    "MD003": { "style": "atx" },
+    "MD004": { "style": "dash" },
+    "MD007": { "indent": 2 },
+    // A ceiling for semantic line breaks, not a place to cut: a long line warns and fails nothing.
+    "MD013": { "line_length": 120, "tables": false, "code_blocks": false, "severity": "warning" },
     "MD024": { "siblings_only": true },
-    // A measure, not a gate — see the Markdown host's README, `SEMBR005`.
-    // `default: true` would make it one.
-    "SEMBR005": false
+    "MD029": { "style": "ordered" },
+    "MD036": false,
+    "MD046": { "style": "fenced" },
+    "MD048": { "style": "backtick" },
+    "MD049": { "style": "asterisk" },
+    "MD050": { "style": "asterisk" },
+    "MD060": false,
+    "SEMBR002": false,
+    // Short sentences share a line. Under this style the rule checks nothing and sembr-format applies it.
+    "SEMBR003": { "style": "semantic-breaks-only", "short_sentence": 40 },
+    // A measure, not a gate: a line ending on a function word warns and fails nothing.
+    "SEMBR005": "warning"
   },
   "ignores": ["**/node_modules", "packages/markdownlint-rule-sembr/src/fixtures"]
 }

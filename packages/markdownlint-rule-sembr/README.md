@@ -102,15 +102,15 @@ Parameters:
 
 - `style`: the break style to enforce (`string`, default `one-sentence-per-line`)
 - `abbreviations`: full stops that do not end a sentence (`string[]`, default `[]`)
-- `short_sentence`: under `semantic-breaks-only`, the longest sentence that may share a line,
-  in columns (`number`, default: any that fits)
+- `short_sentence`: the longest sentence that may share a line, in columns (`number`, no default).
+  Only `semantic-breaks-only` reads it.
 
 Fixable: violations can be fixed by tooling
 
 | `style` | What it asks |
 | --- | --- |
 | `one-sentence-per-line` | A new sentence starts a new line. This is item 4 of the specification, and the default |
-| `semantic-breaks-only` | Two sentences may share a line when they fit. A break, when one is needed, falls at a boundary of meaning. This deviates from item 4 on purpose |
+| `semantic-breaks-only` | Short sentences may share a line. A long sentence keeps a line of its own, and breaks at a boundary of meaning. This deviates from item 4 on purpose |
 
 `sembr-one-sentence-per-line` is the old name of the rule.
 It still works.
@@ -122,10 +122,11 @@ Headings are not checked.
 
 Sentence ends come from [sentence-splitter](https://github.com/textlint-rule/sentence-splitter),
 which knows abbreviations, decimals and quotation marks.
-Its abbreviation list is English.
-This package adds `e.g.` and `i.e.`, which it lacks, and a French one: `p.`, `ex.`, `cf.`,
-`réf.`, `env.`, `M.`, `Mme`, `éd.`.
-`abbreviations` adds to both lists.
+Its abbreviation list is English, and it lacks `e.g.` and `i.e.`.
+This package adds those two, and a French list:
+`p.`, `ex.`, `cf.`, `réf.`, `env.`, `M.`, `Mme`, `éd.`.
+It does not add `etc.`, because `etc.` can end a sentence.
+`abbreviations` adds to all of them.
 `sembr-format` reads the same key.
 
 With `semantic-breaks-only`, the rule checks nothing.
@@ -204,8 +205,9 @@ The rule does not report:
 > The rule would then report the output of the formatter.
 
 For that reason its tag is `sembr-measure`, not `sembr`.
-markdownlint has no report-only rule, so `"default": true` still turns it on.
-Set `"SEMBR005": false` and read the count with `sembr-report`, which ignores that setting.
+`"default": true` still turns it on, as an error.
+Set `"SEMBR005": "warning"`: it then reports and fails nothing.
+`sembr-report` counts it either way.
 
 ```markdown
 <!-- Triggers -->
@@ -310,10 +312,10 @@ State it there once.
 
 ### Where the style comes from
 
-`sembr-format` reads the `style`,
-the `short_sentence` and the `abbreviations` of `SEMBR003` from the same configuration.
+`sembr-format` reads three settings of `SEMBR003` from the same configuration:
+`style`, `short_sentence` and `abbreviations`.
 The formatter and the rule then always agree.
-`--style` and `--short-sentence` override them for one run.
+`--style` and `--short-sentence` override the first two for one run.
 No flag overrides the abbreviations.
 
 ```jsonc
@@ -322,10 +324,14 @@ No flag overrides the abbreviations.
 ```
 
 With the default style, the formatter breaks after every sentence.
-With `semantic-breaks-only`, it breaks each sentence as the default style would,
-then puts consecutive sentences on one line while each is whole, short and the line fits.
-A sentence longer than `short_sentence` keeps a line of its own,
-and a sentence never starts on a line it cannot finish.
+With `semantic-breaks-only`, it first breaks each sentence as the default style would.
+Then it puts short sentences together on one line, as long as the line fits.
+A sentence is short when it spans at most `short_sentence` columns.
+Without `short_sentence`, any sentence that fits on one line is short.
+
+A longer sentence keeps a line of its own.
+So does the last line of a sentence that had to break.
+A sentence never starts on a line it cannot finish.
 
 ### No stranded tails
 
@@ -369,7 +375,7 @@ From a checkout of this package, `npx sembr-report src/fixtures/*.md` prints:
 
 The report ignores every way of disabling a rule: the configuration file,
 and a `markdownlint-disable` or `markdownlint-configure-file` comment in the document.
-That is why `SEMBR005` appears here, although the configuration of this repository turns it off.
+So it counts a rule even where a configuration turns it off.
 
 The rows are printed in the order of the arguments.
 
